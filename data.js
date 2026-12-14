@@ -1,11 +1,13 @@
 export const PLANES = { 'Básico': { limite: 15, precio: 20 }, 'Residencial': { limite: 40, precio: 45 }, 'Conjunto': { limite: 100, precio: 90 } };
 export const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const ts = (n, h) => { const x = new Date(); x.setDate(x.getDate() - n); x.setHours(h, 0, 0, 0); return x.getTime(); };
 const inq = (id, cid, user, nombre, apto, tel, pisos, cocheras, extras = []) =>
   ({ id, rol: 'inq', cid, user, pass: '1234', nombre, apto, tel, mail: user + '@mail.com', pisos, cocheras, extras });
 export const seed = () => ({
   condos: [
-    { id: 'c1', nombre: 'Residencial Los Pinos', dir: 'Av. Principal 123', moneda: 'USD', plan: 'Básico', limite: 15, venc: day(10), estado: 'Activo', wa: 'https://chat.whatsapp.com/demo' },
-    { id: 'c2', nombre: 'Torres del Sol', dir: 'Calle 8 #45', moneda: 'USD', plan: 'Residencial', limite: 40, venc: day(-20), estado: 'Suspendido', wa: '' }
+    { id: 'c1', nombre: 'Residencial Los Pinos', dir: 'Av. Principal 123', tipo: 'Edificio', moneda: 'USD', plan: 'Básico', limite: 15, venc: day(10), estado: 'Activo', wa: 'https://chat.whatsapp.com/demo' },
+    { id: 'c2', nombre: 'Torres del Sol', dir: 'Calle 8 #45', tipo: 'Edificio', moneda: 'USD', plan: 'Residencial', limite: 40, venc: day(-20), estado: 'Suspendido', wa: '' },
+    { id: 'c3', nombre: 'Urbanización Los Cedros', dir: 'Vía Norte km 4', tipo: 'Conjunto', moneda: 'USD', plan: 'Conjunto', limite: 100, venc: day(40), estado: 'Activo', wa: '' }
   ],
   users: [
     { id: 'u0', rol: 'super', user: 'super', pass: '1234', nombre: 'Dueño de la Plataforma' },
@@ -13,10 +15,13 @@ export const seed = () => ({
     inq('u2', 'c1', 'apto101', 'María Pérez', '101', '584120000001', 1, 0),
     inq('u3', 'c1', 'apto201', 'Luis Gómez', '201', '584120000002', 2, 1, [{ d: 'Reparación de tubería', m: 25 }]),
     inq('u4', 'c1', 'apto301', 'Carla Ruiz', '301', '584120000003', 3, 2),
-    { id: 'u5', rol: 'trab', cid: 'c1', user: 'pedro', pass: '1234', nombre: 'Pedro Salas', cargo: 'Vigilante', horario: '18:00 - 06:00', activo: true, inicio: '18:02' },
-    { id: 'u6', rol: 'trab', cid: 'c1', user: 'ana', pass: '1234', nombre: 'Ana Rojas', cargo: 'Conserje', horario: '07:00 - 15:00', activo: false, inicio: '' },
+    { id: 'u5', rol: 'trab', cid: 'c1', user: 'pedro', pass: '1234', nombre: 'Pedro Salas', cargo: 'Vigilante', horario: '18:00 - 06:00', tarifa: 2.5, activo: true, inicio: '18:02' },
+    { id: 'u6', rol: 'trab', cid: 'c1', user: 'ana', pass: '1234', nombre: 'Ana Rojas', cargo: 'Conserje', horario: '07:00 - 15:00', tarifa: 2, activo: false, inicio: '' },
     { id: 'u7', rol: 'adm', cid: 'c2', user: 'admin2', pass: '1234', nombre: 'Junta Torres del Sol' },
-    inq('u8', 'c2', 'apto5a', 'Jorge Díaz', '5A', '584120000008', 2, 1)
+    inq('u8', 'c2', 'apto5a', 'Jorge Díaz', '5A', '584120000008', 2, 1),
+    { id: 'u9', rol: 'adm', cid: 'c3', user: 'admin3', pass: '1234', nombre: 'Junta Los Cedros' },
+    inq('u10', 'c3', 'casa12', 'Rosa Medina', '12', '584120000010', 2, 1),
+    inq('u11', 'c3', 'casa15', 'Pablo León', '15', '584120000011', 1, 2)
   ],
   gastos: [
     { id: 'g1', cid: 'c1', tipo: 'g', desc: 'Agua', m: 300 },
@@ -36,6 +41,18 @@ export const seed = () => ({
   ],
   msgs: [{ id: 'm1', cid: 'c1', uid: 'u3', nombre: 'Luis Gómez (201)', tipo: 'Queja', texto: 'El ascensor hace ruido por las noches.', resp: '' }],
   avisos: [{ id: 'a1', cid: 'c1', texto: 'Corte de agua el sábado de 8:00 a 12:00.' }],
+  areas: [
+    { id: 'ar1', cid: 'c1', nombre: 'Salón de fiestas', desc: 'Capacidad 40 personas. Música hasta las 11 pm. Entregar limpio.', precio: 30 },
+    { id: 'ar2', cid: 'c1', nombre: 'Piscina', desc: 'Abierta de 8 am a 8 pm. Menores con un adulto.', precio: 0 },
+    { id: 'ar3', cid: 'c3', nombre: 'Cancha deportiva', desc: 'Fútbol y baloncesto. Reserva por horas.', precio: 5 },
+    { id: 'ar4', cid: 'c3', nombre: 'Casa club', desc: 'Salón con parrillera y baños. Capacidad 60 personas.', precio: 40 }
+  ],
+  reservas: [{ id: 'rv1', cid: 'c1', aid: 'ar1', uid: 'u3', fecha: day(6), desde: '18:00', hasta: '23:00', estado: 'Pendiente' }],
+  turnos: [1, 2, 3, 4, 5].map(n => ({ id: 't' + n, cid: 'c1', wid: 'u5', ini: ts(n, 18), fin: ts(n, 18) + 12 * 36e5 }))
+    .concat([2, 3, 4, 5].map(n => ({ id: 'ta' + n, cid: 'c1', wid: 'u6', ini: ts(n, 7), fin: ts(n, 7) + 8 * 36e5 })))
+    .concat([{ id: 'tp', cid: 'c1', wid: 'u5', ini: Date.now() - 2 * 36e5, fin: 0 }]),
+  regs: [{ id: 'g1', cid: 'c1', wid: 'u6', tipo: 'Día libre', fecha: day(-1), horas: 0, monto: 0, nota: '' },
+    { id: 'g2', cid: 'c1', wid: 'u5', tipo: 'Feriado trabajado', fecha: day(-6), horas: 8, monto: 0, nota: 'Feriado' }],
   cierre: {},
   notifs: [{ id: 'n1', cid: 'c1', texto: 'Apto 101 · María Pérez reportó un pago de USD 50.00 (ref TR-955)', fecha: '', leida: false }]
 });
