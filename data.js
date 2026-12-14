@@ -24,10 +24,12 @@ export const seed = () => ({
     inq('u11', 'c3', 'casa15', 'Pablo León', '15', '584120000011', 1, 2)
   ],
   gastos: [
-    { id: 'g1', cid: 'c1', tipo: 'g', desc: 'Agua', m: 300 },
-    { id: 'g2', cid: 'c1', tipo: 'g', desc: 'Electricidad áreas comunes', m: 200 },
-    { id: 'g3', cid: 'c1', tipo: 'g', desc: 'Vigilancia', m: 800 },
-    { id: 'g4', cid: 'c1', tipo: 'c', desc: 'Mantenimiento del portón', m: 120 }
+    { id: 'g1', cid: 'c1', cat: 'Agua', tipo: 'g', desc: 'Agua', m: 300, pag: true },
+    { id: 'g2', cid: 'c1', cat: 'Luz', tipo: 'g', desc: 'Electricidad áreas comunes', m: 200, pag: true },
+    { id: 'g3', cid: 'c1', cat: 'Trabajadores', tipo: 'g', desc: 'Vigilancia', m: 800, pag: true },
+    { id: 'g4', cid: 'c1', cat: 'Contratas', tipo: 'c', desc: 'Mantenimiento del portón (técnico)', m: 120 },
+    { id: 'g5', cid: 'c1', cat: 'Contratas', tipo: 'g', desc: 'Limpieza de tanque', m: 90 },
+    { id: 'g6', cid: 'c1', cat: 'Otros', tipo: 'i', desc: 'Papelería y fotocopias', m: 25 }
   ],
   recibos: [
     { id: 'r1', cid: 'c1', uid: 'u2', mes: 'noviembre de 2026', gen: 120, coc: 0, ext: 0, total: 120, venc: day(-5), code: 'CC-A1B2C3' },
@@ -50,9 +52,19 @@ export const seed = () => ({
   reservas: [{ id: 'rv1', cid: 'c1', aid: 'ar1', uid: 'u3', fecha: day(6), desde: '18:00', hasta: '23:00', estado: 'Pendiente' }],
   turnos: [1, 2, 3, 4, 5].map(n => ({ id: 't' + n, cid: 'c1', wid: 'u5', ini: ts(n, 18), fin: ts(n, 18) + 12 * 36e5 }))
     .concat([2, 3, 4, 5].map(n => ({ id: 'ta' + n, cid: 'c1', wid: 'u6', ini: ts(n, 7), fin: ts(n, 7) + 8 * 36e5 })))
+    .concat([{ id: 'ts1', cid: 'c1', wid: 'u6', ini: ts(6, 7), fin: 0 }])
     .concat([{ id: 'tp', cid: 'c1', wid: 'u5', ini: Date.now() - 2 * 36e5, fin: 0 }]),
   regs: [{ id: 'g1', cid: 'c1', wid: 'u6', tipo: 'Día libre', fecha: day(-1), horas: 0, monto: 0, nota: '' },
     { id: 'g2', cid: 'c1', wid: 'u5', tipo: 'Feriado trabajado', fecha: day(-6), horas: 8, monto: 0, nota: 'Feriado' }],
+  nov: [
+    { id: 'nv1', cid: 'c1', uid: 'u3', tipo: 'Mudanza', desc: 'Mudanza el sábado desde las 8 am. El portón permanecerá abierto durante la mañana.', fecha: day(2), estado: 'Activa', por: 'u1', ts: Date.now() - 3e6 },
+    { id: 'nv2', cid: 'c1', uid: 'u2', tipo: 'Entrega de materiales', desc: 'Esperando materiales para reparar el piso. Ingreso de proveedor el lunes.', fecha: day(0), estado: 'Activa', por: 'u1', ts: Date.now() - 2e6 }
+  ],
+  port: [
+    { id: 'pt1', cid: 'c1', uid: 'u3', tipo: 'Delivery', nombre: 'Rappi', obs: '', estado: 'Pendiente', ts: Date.now() - 6e5, por: 'u5' },
+    { id: 'pt2', cid: 'c1', uid: 'u2', tipo: 'Visita', nombre: 'Juan Pérez (plomero)', obs: 'Dice que viene a revisar una filtración', estado: 'Pendiente', ts: Date.now() - 3e5, por: 'u5' }
+  ],
+  caja: [{ id: 'cj1', cid: 'c1', tipo: 'Ingreso', desc: 'Saldo inicial de caja chica', m: 2000, fecha: day(-20), ts: Date.now() - 2e9 }],
   cierre: {},
   notifs: [{ id: 'n1', cid: 'c1', texto: 'Apto 101 · María Pérez reportó un pago de USD 50.00 (ref TR-955)', fecha: '', leida: false }]
 });

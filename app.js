@@ -1,10 +1,17 @@
 import { seed, PLANES, day } from './data.js';
+import { MODE } from './mode.js';
+import { ONLINE, push, startSync, findUser, initCloud } from './sync.js';
+const PERM = { staff: ['adm', 'trab'], tenant: ['inq'], master: ['super'], web: ['super', 'adm'], all: ['super', 'adm', 'inq', 'trab'] };
+const WRONG = { staff: 'Esta es la app del administrador y el personal. Los vecinos usan CondoControl Vecinos.', tenant: 'Esta es la app de vecinos. El administrador y el personal usan CondoControl Admin.', master: 'Esta app es solo para el administrador general.', web: 'El portal web es para administradores.', all: '' };
+const TITLES = { staff: 'CondoControl Admin', tenant: 'CondoControl Vecinos', master: 'CondoControl Master', web: 'CondoControl Web', all: 'CondoControl' };
+if (MODE === 'web') { document.documentElement.style.setProperty('--w', '900px'); document.body.style.maxWidth = '900px'; }
+const vacio = () => ({ condos: [], users: [], gastos: [], recibos: [], pagos: [], msgs: [], avisos: [], cierre: {}, notifs: [], areas: [], reservas: [], turnos: [], regs: [], nov: [], port: [], caja: [] });
 const K = 'condocontrol_v1';
-let S = JSON.parse(localStorage.getItem(K) || 'null') || seed();
+let S = ONLINE ? vacio() : (JSON.parse(localStorage.getItem(K) || 'null') || seed());
 S.notifs = S.notifs || [];
-['areas', 'reservas', 'turnos', 'regs'].forEach(k => S[k] = S[k] || []);
+['areas', 'reservas', 'turnos', 'regs', 'nov', 'port', 'caja'].forEach(k => S[k] = S[k] || []);
 let U = null, tab = '';
-const save = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) { flash('Memoria llena: no se pudo guardar'); } };
+const save = () => { if (ONLINE) return push(S); try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) { flash('Memoria llena: no se pudo guardar'); } };
 const $ = s => document.querySelector(s);
 const v = id => ($('#' + id)?.value || '').trim();
 const uid = () => 'i' + Math.random().toString(36).slice(2, 9);
@@ -18,14 +25,38 @@ const sm = (a, f) => a.reduce((s, x) => s + f(x), 0);
 const mkey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 const mesLabel = mk => new Date(mk + '-15').toLocaleDateString('es', { month: 'long', year: 'numeric' });
 const meses = () => Array.from({ length: 6 }, (_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); return mkey(d.getTime()); });
-const hrs = t => ((t.fin || Date.now()) - t.ini) / 36e5;
+const IC = {
+  home: 'M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6', users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
+  calendar: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', wallet: 'M3 7h16a2 2 0 0 1 2 2v10H5a2 2 0 0 1-2-2zM3 7l2-3h12M16 14h2', check: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM8 12l3 3 5-6',
+  message: 'M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z', sliders: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
+  clipboard: 'M9 3h6v3H9zM7 5H5v16h14V5h-2M9 12h6M9 16h6', file: 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6', card: 'M2 5h20v14H2zM2 10h20M6 15h4',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2', building: 'M5 21V3h9v18M14 9h5v12M2 21h20M9 7h1M9 11h1M9 15h1', clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
+  activity: 'M22 12h-4l-3 9L9 3l-3 9H2', download: 'M12 3v12M7 10l5 5 5-5M4 21h16', logout: 'M9 21H5V3h4M16 17l5-5-5-5M21 12H9', lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
+  edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', x: 'M18 6L6 18M6 6l12 12', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10 21h4', door: 'M6 21V3h12v18M3 21h18M14 12h.01', coins: 'M12 8c4 0 7-1.3 7-3s-3-3-7-3-7 1.3-7 3 3 3 7 3zM5 5v6c0 1.7 3 3 7 3s7-1.3 7-3V5M5 11v6c0 1.7 3 3 7 3s7-1.3 7-3v-6'
+};
+const ic = (n, z = 22) => `<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${IC[n]}"/></svg>`;
+const ROLES = { super: 'Super-Administrador', adm: 'Administrador', inq: 'Propietario / Inquilino', trab: 'Personal' };
+const CF = c => ({ jornada: 8, extraPct: 50, feriadoPct: 100, maxTurno: 16, ...(c?.cfg || {}) });
+const fd = t => new Date(t).toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' });
+const openT = u => S.turnos.filter(t => t.wid === u.id && !t.fin).sort((a, b) => b.ini - a.ini)[0];
+function estT(t) { const h = ((t.fin || Date.now()) - t.ini) / 36e5, mx = CF(cond(t.cid)).maxTurno;
+  if (!t.fin) return h > mx ? 'Sin cierre' : 'En curso';
+  return h > mx ? 'Revisar' : t.man ? 'Manual' : t.edit ? 'Editado' : 'Correcto'; }
+const hrs = t => ['Sin cierre', 'Revisar'].includes(estT(t)) ? 0 : ((t.fin || Date.now()) - t.ini) / 36e5;
+function normaliza() { S.users.filter(u => u.rol === 'trab' && u.activo).forEach(u => { const o = openT(u); if (!o || estT(o) === 'Sin cierre') { u.activo = false; u.inicio = ''; } }); }
+const bdg = k => { const n = k === 'est' ? nun() : k === 'nov' ? S.nov.filter(x => x.cid === U.cid && x.estado === 'Activa').length : k === 'port' ? S.port.filter(x => (U.rol === 'inq' ? x.uid === U.id : x.cid === U.cid) && x.estado === 'Pendiente').length : 0; return n ? `<b class="bdg">${n}</b>` : ''; };
+const hm = (base, tm, after) => { const d = new Date(base), [h, m] = tm.split(':'); d.setHours(+h, +m, 0, 0); if (after && d.getTime() <= after) d.setDate(d.getDate() + 1); return d.getTime(); };
+let edT = null;
 const hh = t => new Date(t).toTimeString().slice(0, 5);
 const TIPOS = ['Día libre', 'Feriado trabajado', 'Horas extra', 'Bono', 'Descuento'];
 function resumen(w, mk) {
-  const ts = S.turnos.filter(t => t.wid === w.id && mkey(t.ini) === mk), rg = S.regs.filter(r => r.wid === w.id && r.fecha.slice(0, 7) === mk), of = t => rg.filter(r => r.tipo === t);
-  const dias = new Set([...ts.map(t => new Date(t.ini).toDateString()), ...of('Feriado trabajado').map(r => new Date(r.fecha + 'T12:00').toDateString())]).size;
-  const hn = sm(ts, hrs), hf = sm(of('Feriado trabajado'), r => r.horas), he = sm(of('Horas extra'), r => r.horas), bonos = sm(of('Bono'), r => r.monto), desc = sm(of('Descuento'), r => r.monto), t = w.tarifa || 0;
-  return { dias, hn, hf, he, libres: of('Día libre').length, bonos, desc, pago: hn * t + hf * t * 2 + he * t * 1.5 + bonos - desc };
+  const cf = CF(cond(w.cid)), ts = S.turnos.filter(t => t.wid === w.id && mkey(t.ini) === mk), rg = S.regs.filter(r => r.wid === w.id && r.fecha.slice(0, 7) === mk), of = t => rg.filter(r => r.tipo === t);
+  const pd = {}; ts.forEach(t => { const k = new Date(t.ini).toDateString(); pd[k] = (pd[k] || 0) + hrs(t); });
+  const hn = sm(Object.values(pd), h => Math.min(h, cf.jornada)), ha = sm(Object.values(pd), h => Math.max(0, h - cf.jornada));
+  const dias = new Set([...Object.keys(pd).filter(k => pd[k] > 0), ...of('Feriado trabajado').map(r => new Date(r.fecha + 'T12:00').toDateString())]).size;
+  const hf = sm(of('Feriado trabajado'), r => r.horas), he = ha + sm(of('Horas extra'), r => r.horas), bonos = sm(of('Bono'), r => r.monto), desc = sm(of('Descuento'), r => r.monto), t = w.tarifa || 0;
+  const fm = 1 + cf.feriadoPct / 100, em = 1 + cf.extraPct / 100;
+  return { dias, hn, hf, he, ht: hn + ha, libres: of('Día libre').length, bonos, desc, fm, em, pend: ts.filter(x => ['Sin cierre', 'Revisar'].includes(estT(x))).length, pago: hn * t + hf * t * fm + he * t * em + bonos - desc };
 }
 const $$ = (n, c) => `${c || ''} ${(+n).toFixed(2)}`.trim();
 const W = { 1: 1, 2: 1.5, 3: 2 };
@@ -52,16 +83,18 @@ function imgFilas(titulo, filas, pie) {
   g.textAlign = 'left'; g.font = '24px sans-serif'; g.fillStyle = '#555'; g.fillText(pie, 40, y + 20);
   return cv.toDataURL('image/png');
 }
+const lineas = r => { if (!r.det) return [['Cuota por dimensión', r.gen], ['Cuota de cochera', r.coc], ['Cargos extra', r.ext]];
+  const g = {}; r.det.forEach(x => { const k = x.c === 'Cargo extra' ? 'Cargo extra: ' + x.d : x.c; g[k] = (g[k] || 0) + x.m; }); return Object.entries(g); };
 function reciboImg(r) {
   const u = usr(r.uid), c = cond(r.cid);
   return imgFilas('RECIBO DE CONDOMINIO', [['Propiedad', c.nombre], [c.tipo === 'Conjunto' ? 'Casa' : 'Apartamento', u.apto], ['Propietario', u.nombre], ['Período', r.mes], ['Vence', r.venc], null,
-    ['Cuota por dimensión', $$(r.gen, c.moneda)], ['Cuota de cochera', $$(r.coc, c.moneda)], ['Cargos extra', $$(r.ext, c.moneda)], ['TOTAL', $$(r.total, c.moneda), 1], ['Pagado', $$(paid(r), c.moneda)], ['Estado', stat(r)]], 'Código de validación: ' + r.code);
+    ...lineas(r).map(([a, b]) => [a, $$(b, c.moneda)]), ['TOTAL', $$(r.total, c.moneda), 1], ['Pagado', $$(paid(r), c.moneda)], ['Estado', stat(r)]], 'Código de validación: ' + r.code);
 }
 function pagoImg(w, mk) {
-  const c = cond(w.cid), r = resumen(w, mk), t = w.tarifa || 0, m = x => $$(x, c.moneda);
+  const c = cond(w.cid), cf = CF(c), r = resumen(w, mk), t = w.tarifa || 0, m = x => $$(x, c.moneda);
   return imgFilas('RECIBO DE PAGO', [['Trabajador', w.nombre], ['Cargo', w.cargo], ['Período', mesLabel(mk)], ['Días trabajados', r.dias], null,
-    [`Horas normales (${r.hn.toFixed(1)} h)`, m(r.hn * t)], [`Feriado x2 (${r.hf} h)`, m(r.hf * t * 2)], [`Horas extra x1.5 (${r.he} h)`, m(r.he * t * 1.5)], ['Bonos', m(r.bonos)], ['Descuentos', '-' + m(r.desc)], null,
-    ['TOTAL A PAGAR', m(r.pago), 1]], `Tarifa ${m(t)}/h · Días libres: ${r.libres} · ${c.nombre}`);
+    [`Horas normales (${r.hn.toFixed(1)} h)`, m(r.hn * t)], [`Horas extra +${cf.extraPct}% (${r.he.toFixed(1)} h)`, m(r.he * t * r.em)], [`Feriado +${cf.feriadoPct}% (${r.hf.toFixed(1)} h)`, m(r.hf * t * r.fm)], ['Bonos', m(r.bonos)], ['Descuentos', '-' + m(r.desc)], null,
+    ['TOTAL A PAGAR', m(r.pago), 1]], `Tarifa ${m(t)}/h · Jornada ${cf.jornada} h/día · Días libres: ${r.libres} · ${c.nombre}`);
 }
 function flash(t) {
   const d = document.createElement('div');
@@ -70,29 +103,29 @@ function flash(t) {
 }
 function calc(cid) {
   const a = apts(cid), e = S.gastos.filter(g => g.cid === cid && !g.cerrado);
-  const G = sum(e.filter(g => g.tipo === 'g')), C = sum(e.filter(g => g.tipo === 'c'));
-  const tw = a.reduce((s, u) => s + W[u.pisos], 0), tc = a.reduce((s, u) => s + u.cocheras, 0);
-  return a.map(u => {
-    const gen = tw ? G * W[u.pisos] / tw : 0, coc = tc ? C * u.cocheras / tc : 0, ext = sum(u.extras.map(x => ({ m: x.m })));
-    return { u, gen, coc, ext, total: gen + coc + ext };
-  });
+  const tw = a.reduce((s, u) => s + W[u.pisos], 0), tc = a.reduce((s, u) => s + u.cocheras, 0), n = a.length;
+  return a.map(u => { const det = [];
+    e.forEach(g => { const f = g.tipo === 'c' ? (tc ? u.cocheras / tc : 0) : g.tipo === 'i' ? (n ? 1 / n : 0) : (tw ? W[u.pisos] / tw : 0); if (f) det.push({ c: g.cat || 'Otros', d: g.desc, m: g.m * f, k: g.tipo }); });
+    const ext = u.extras.map(x => ({ c: 'Cargo extra', d: x.d, m: x.m, k: 'x' })), k = t => sm(det.filter(x => x.k === t), x => x.m);
+    const gen = k('g'), coc = k('c'), igu = k('i'), ex = sm(ext, x => x.m);
+    return { u, det: det.concat(ext), gen, coc, igu, ext: ex, total: gen + coc + igu + ex }; });
 }
 const paid = r => sum(S.pagos.filter(p => p.rid === r.id && p.estado === 'Aprobado'));
 const stat = r => { const p = paid(r); return p >= r.total - .005 ? 'Pagado' : new Date(r.venc) < new Date() ? 'Mora' : p > 0 ? 'Abonado' : 'Pendiente'; };
-const COL = { Aprobada: 'bg-green-100 text-green-700', Rechazada: 'bg-red-100 text-red-700', Pagado: 'bg-green-100 text-green-700', Mora: 'bg-red-100 text-red-700', Abonado: 'bg-yellow-100 text-yellow-700', Pendiente: 'bg-gray-200 text-gray-700' };
-const badge = s => `<span class="text-xs px-2 py-0.5 rounded-full ${COL[s] || ''}">${s}</span>`;
+const COL = { Completado: 'bg-green-100 text-green-700', Autorizada: 'bg-green-100 text-green-700', Rechazada: 'bg-red-100 text-red-700', Pendiente: 'bg-yellow-100 text-yellow-700', Activa: 'bg-yellow-100 text-yellow-700', Finalizada: 'bg-green-100 text-green-700', 'En curso': 'bg-yellow-100 text-yellow-700', 'Sin cierre': 'bg-red-100 text-red-700', Revisar: 'bg-red-100 text-red-700', Correcto: 'bg-green-100 text-green-700', Editado: 'bg-blue-100 text-blue-700', Manual: 'bg-gray-200 text-gray-700', Aprobada: 'bg-green-100 text-green-700', Rechazada: 'bg-red-100 text-red-700', Pagado: 'bg-green-100 text-green-700', Mora: 'bg-red-100 text-red-700', Abonado: 'bg-yellow-100 text-yellow-700', Pendiente: 'bg-gray-200 text-gray-700' };
+const badge = s => `<span class="chip ${COL[s] || 'bg-gray-100 text-gray-700'}">${s}</span>`;
 
-const btn = (a, t, x = '', cls = 'btn-main') => `<button data-a="${a}" data-x="${esc(x)}" class="btn ${cls}">${t}</button>`;
+const btn = (a, t, x = '', cls = 'btn-main') => `<button data-a="${a}" data-x="${esc(x)}" class="btn ${/bg-gray/.test(cls) ? 'btn-sec' : cls}">${t}</button>`;
 const inp = (id, ph, t = 'text') => `<input id="${id}" type="${t}" placeholder="${ph}" class="field">`;
 const sel = (id, opts) => `<select id="${id}" class="field">${opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select>`;
 const card = h => `<div class="card">${h}</div>`;
-const h2 = t => `<h3 class="font-bold mb-2">${t}</h3>`;
+const h2 = t => `<div class="ttl">${t}</div>`;
 
 const TABS = {
-  super: [['dash', 'Panel', '📊'], ['ed', 'Propiedades', '🏢'], ['perfil', 'Perfil', '🎨']],
-  adm: [['est', 'Estado', '🚦'], ['apt', 'Unidades', '🏠'], ['per', 'Personal', '👷'], ['areas', 'Áreas', '🏊'], ['gas', 'Gastos', '💰'], ['pag', 'Pagos', '✅'], ['bz', 'Buzón', '💬'], ['perfil', 'Perfil', '🎨']],
-  inq: [['res', 'Resumen', '📋'], ['cta', 'Cuenta', '🧾'], ['pagar', 'Pagar', '💳'], ['areas', 'Áreas', '🏊'], ['turno', 'Personal', '👷'], ['bz', 'Buzón', '💬'], ['perfil', 'Perfil', '🎨']],
-  trab: [['main', 'Turno', '⏱️'], ['perfil', 'Perfil', '🎨']]
+  super: [['dash', 'Panel', 'chart'], ['ed', 'Propiedades', 'building'], ['perfil', 'Perfil', 'sliders']],
+  adm: [['est', 'Estado', 'activity'], ['nov', 'Novedades', 'bell'], ['apt', 'Unidades', 'home'], ['gas', 'Gastos', 'wallet'], ['caja', 'Caja', 'coins'], ['pag', 'Pagos', 'check'], ['per', 'Personal', 'users'], ['hoja', 'Horarios', 'clock'], ['areas', 'Áreas', 'calendar'], ['bz', 'Buzón', 'message'], ['perfil', 'Perfil', 'sliders']],
+  inq: [['res', 'Resumen', 'clipboard'], ['cta', 'Cuenta', 'file'], ['pagar', 'Pagar', 'card'], ['port', 'Portería', 'door'], ['nov', 'Novedades', 'bell'], ['areas', 'Áreas', 'calendar'], ['turno', 'Personal', 'users'], ['bz', 'Buzón', 'message'], ['perfil', 'Perfil', 'sliders']],
+  trab: [['main', 'Turno', 'clock'], ['port', 'Portería', 'door'], ['nov', 'Novedades', 'bell'], ['perfil', 'Perfil', 'sliders']]
 };
 const V = { super: {}, adm: {}, inq: {}, trab: {} };
 const lum = h => { const n = parseInt(h.slice(1), 16); return .299 * (n >> 16) + .587 * ((n >> 8) & 255) + .114 * (n & 255); };
@@ -102,12 +135,23 @@ function theme() {
   r.setProperty('--bg', bg); r.setProperty('--txt', lum(bg) < 110 ? '#f9fafb' : '#1f2937');
 }
 const sw = (a, cs) => cs.map(c => `<button data-a="${a}" data-x="${c}" class="w-10 h-10 rounded-full border-2 border-white shadow" style="background:${c}"></button>`).join('');
-const perfil = () => card(h2('🎨 Mis colores') + `<div class="text-xs text-gray-500 mb-1">Color principal (cabecera y botones)</div><div class="flex gap-2 flex-wrap items-center mb-4">${sw('col', ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#111827'])}<input id="pc" type="color" value="${U.color || '#4f46e5'}" class="w-10 h-10 rounded-full"></div>`
+const perfil = () => card(h2(' Mis colores') + `<div class="text-xs text-gray-500 mb-1">Color principal (cabecera y botones)</div><div class="flex gap-2 flex-wrap items-center mb-4">${sw('col', ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#111827'])}<input id="pc" type="color" value="${U.color || '#4f46e5'}" class="w-10 h-10 rounded-full"></div>`
   + `<div class="text-xs text-gray-500 mb-1">Color de fondo</div><div class="flex gap-2 flex-wrap items-center mb-4">${sw('bgc', ['#f3f4f6', '#fff7ed', '#ecfdf5', '#eff6ff', '#fdf2f8', '#fefce8'])}<input id="pb" type="color" value="${U.bg || '#f3f4f6'}" class="w-10 h-10 rounded-full"></div>` + btn('colReset', 'Restablecer colores', '', 'bg-gray-600'))
-  + card(`<div class="text-sm">👤 ${esc(U.nombre)} · usuario ${esc(U.user)}</div>`);
+  + card(`<div class="text-sm"> ${esc(U.nombre)} · usuario ${esc(U.user)}</div>`);
 ['super', 'adm', 'inq', 'trab'].forEach(r => V[r].perfil = perfil);
 const nun = () => U && U.rol === 'adm' ? S.notifs.filter(n => n.cid === U.cid && !n.leida).length : 0;
-const entrar = () => { render(); if (nun()) flash(`🔔 ${nun()} aviso(s) nuevo(s)`); };
+let visto = null, pend = false;
+const entrar = () => { render(); const p = U.rol === 'inq' ? S.port.filter(x => x.uid === U.id && x.estado === 'Pendiente').length : 0; if (nun()) flash(` ${nun()} aviso(s) nuevo(s)`); else if (p) flash(`Tienes ${p} aviso(s) de portería`); };
+async function avisoLocal(t, b) { const P = window.Capacitor?.Plugins?.LocalNotifications; if (!P) return; try { await P.schedule({ notifications: [{ id: Math.floor(Math.random() * 2e9), title: t, body: b }] }); } catch (e) {} }
+async function permisoNotif() { try { await window.Capacitor?.Plugins?.LocalNotifications?.requestPermissions(); } catch (e) {} }
+function hookNuevos() { if (!U) return;
+  const m = U.rol === 'inq' ? S.port.filter(x => x.uid === U.id && x.estado === 'Pendiente').map(x => [x.id, `Portería: ${x.tipo}${x.nombre ? ' (' + x.nombre + ')' : ''} en espera`])
+    : U.rol === 'adm' ? S.notifs.filter(n => n.cid === U.cid && !n.leida).map(n => [n.id, n.texto]) : [];
+  if (!visto) { visto = new Set(m.map(x => x[0])); return; }
+  m.filter(x => !visto.has(x[0])).forEach(([id, t]) => { visto.add(id); flash(t); avisoLocal('CondoControl', t); }); }
+const onRemote = () => { hookNuevos(); if (!U) return; const f = document.activeElement; if (f && /INPUT|TEXTAREA|SELECT/.test(f.tagName)) { pend = true; return; } render(); };
+document.addEventListener('focusout', () => { if (pend) setTimeout(() => { if (pend) { pend = false; render(); } }, 400); });
+if (ONLINE) initCloud(seed).catch(() => flash('Sin conexión con la nube'));
 V.adm.est = () => { const c = cond(U.cid), nt = S.notifs.filter(n => n.cid === c.id && !n.leida);
   const st = u => { const rs = S.recibos.filter(r => r.uid === u.id), pend = S.pagos.some(p => p.uid === u.id && p.estado === 'Pendiente'),
       deuda = sum(rs.map(r => ({ m: Math.max(0, r.total - paid(r)) })));
@@ -115,8 +159,9 @@ V.adm.est = () => { const c = cond(U.cid), nt = S.notifs.filter(n => n.cid === c
     if (rs.some(r => stat(r) === 'Mora')) return ['Atrasado', 'bg-red-100 border-red-600', deuda];
     if (deuda > .005) return ['Pendiente', 'bg-gray-100 border-gray-400', deuda];
     return ['Al día', 'bg-green-100 border-green-600', 0]; };
-  return (nt.length ? card(`<div class="font-bold mb-1">🔔 Avisos nuevos</div>${nt.map(n => `<div class="text-sm">• ${esc(n.texto)}</div>`).join('')}<div class="flex gap-2 mt-2">${btn('tab', 'Ver pagos', 'pag')}${btn('tab', 'Ver reservas', 'areas')}${btn('leer', 'Marcar leídas', '', 'bg-gray-600')}</div>`) : '')
-  + card(h2('Estado de inquilinos') + btn('exportar', '📊 Exportar todo a Excel') + '<div class="h-2"></div>' + '<div class="text-xs mb-2">🔴 Atrasado · 🟡 Por verificar · 🟢 Al día · ⚪ Pendiente</div>'
+  const ct = k => apts(c.id).filter(u => st(u)[0] === k).length, tile = (l, n) => `<div class="card" style="margin:0"><div class="text-xs text-gray-500">${l}</div><div class="text-2xl font-bold">${n}</div></div>`;
+  return balCard(c, bal(c.id)) + `<div class="grid grid-cols-2 gap-2 mb-3">${tile('Al día', ct('Al día'))}${tile('Atrasados', ct('Atrasado'))}${tile('Por verificar', ct('Por verificar'))}${tile('Pendientes', ct('Pendiente'))}</div>` + (nt.length ? card(`<div class="font-bold mb-1"> Avisos nuevos</div>${nt.map(n => `<div class="text-sm">• ${esc(n.texto)}</div>`).join('')}<div class="flex gap-2 mt-2">${btn('tab', 'Ver pagos', 'pag')}${btn('tab', 'Ver reservas', 'areas')}${btn('tab', 'Ver novedades', 'nov')}${btn('leer', 'Marcar leídas', '', 'bg-gray-600')}</div>`) : '')
+  + card(h2('Estado de inquilinos') + btn('exportar', ic('download', 16) + ' Exportar a Excel') + '<div class="h-2"></div>' + '<div class="text-xs mb-2 flex gap-3 flex-wrap"><span><i class="dot bad"></i>Atrasado</span><span><i class="dot warn"></i>Por verificar</span><span><i class="dot ok"></i>Al día</span><span><i class="dot off"></i>Pendiente</span></div>'
     + apts(c.id).map(u => { const [t, cl, d] = st(u); return `<div class="border-l-4 ${cl} rounded p-2 mb-2 flex justify-between items-center"><div><b>${UL()} ${esc(u.apto)}</b> · ${esc(u.nombre)}<div class="text-xs">Debe: ${$$(d, c.moneda)}</div></div><b class="text-sm">${t}</b></div>`; }).join('')); };
 
 V.super.dash = () => {
@@ -141,15 +186,45 @@ V.adm.apt = () => { const c = cond(U.cid);
   + card(h2('Nueva unidad (apartamento o casa)') + inp('a_u', 'Usuario') + inp('a_p', 'Clave') + inp('a_n', 'Nombre') + inp('a_a', 'N° de apartamento o casa') + inp('a_t', 'WhatsApp (con código país)') + inp('a_m', 'Correo', 'email')
     + sel('a_pi', [[1, '1 nivel/piso'], [2, '2 niveles/pisos'], [3, '3 niveles/pisos']]) + sel('a_co', [[0, 'Sin cochera'], [1, '1 cochera'], [2, '2+ cocheras']]) + btn('addApt', 'Agregar')); };
 
-V.adm.per = () => { const c = cond(U.cid), mk = S.mes || mkey(Date.now()), ws = trabs(c.id);
-  return card(`<div class="text-xs mb-1">Mes a revisar</div><select id="mes" class="field">${meses().map(m => `<option value="${m}" ${m === mk ? 'selected' : ''}>${mesLabel(m)}</option>`).join('')}</select>`)
-  + ws.map(u => { const r = resumen(u, mk); return card(`<b>${esc(u.nombre)}</b> · ${esc(u.cargo)} ${u.activo ? '🟢' : '⚪'}<div class="text-xs">${esc(u.horario)} · usuario ${esc(u.user)}</div>
-    <div class="text-sm mt-1">📅 ${r.dias} día(s) · ⏱️ ${r.hn.toFixed(1)} h${r.hf ? ' · feriado ' + r.hf + ' h' : ''}${r.he ? ' · extra ' + r.he + ' h' : ''}${r.libres ? ' · ' + r.libres + ' libre(s)' : ''}</div>
-    <div class="text-sm">Tarifa ${$$(u.tarifa || 0, c.moneda)}/h · A pagar: <b>${$$(r.pago, c.moneda)}</b></div>
-    <div class="flex gap-2 mt-2 items-center"><input id="tf${u.id}" type="number" placeholder="Tarifa/h" class="field" style="width:110px;margin:0">${btn('tarifa', 'Guardar', u.id, 'bg-gray-700')}${btn('recPago', '🧾 Recibo de pago', u.id)}</div>
-    ${S.regs.filter(g => g.wid === u.id && g.fecha.slice(0, 7) === mk).map(g => `<div class="text-xs flex justify-between items-center mt-1"><span>${g.fecha} · ${g.tipo}${g.horas ? ' ' + g.horas + ' h' : ''}${g.monto ? ' ' + $$(g.monto) : ''}${g.nota ? ' · ' + esc(g.nota) : ''}</span>${btn('delReg', '✕', g.id, 'bg-red-600')}</div>`).join('')}`); }).join('')
-  + card(h2('Agregar día libre, feriado u otro') + (ws.length ? sel('r_w', ws.map(u => [u.id, u.nombre])) : '') + sel('r_t', TIPOS.map(x => [x, x])) + inp('r_f', 'Fecha', 'date') + inp('r_h', 'Horas (feriado x2 / extra x1.5)', 'number') + inp('r_m', 'Monto (bono / descuento)', 'number') + inp('r_n', 'Nota (opcional)') + btn('addReg', 'Guardar registro'))
+const PTIPOS = ['Visita', 'Delivery', 'Paquete o encomienda', 'Servicio técnico', 'Otro'], PERSONA = ['Visita', 'Servicio técnico'];
+const portCard = x => { const c = cond(x.cid), u = usr(x.uid), t = U.rol === 'inq', g = U.rol === 'trab';
+  const acc = t && x.estado === 'Pendiente' && PERSONA.includes(x.tipo) ? `<div class="flex gap-2 mt-2">${btn('ptResp', 'Autorizar', x.id + '|ok', 'bg-green-600')}${btn('ptResp', 'No autorizar', x.id + '|no', 'bg-red-600')}</div>`
+    : g && ['Pendiente', 'Autorizada'].includes(x.estado) ? `<div class="mt-2">${btn('ptFin', PERSONA.includes(x.tipo) ? 'Marcar ingreso' : 'Marcar entregado', x.id, 'bg-gray-700')}</div>` : '';
+  return card(`<div class="flex justify-between items-start"><div><div class="ttl" style="margin:0">${esc(x.tipo)}${x.nombre ? ' · ' + esc(x.nombre) : ''}</div><div class="text-xs text-gray-500">${UL(c)} ${esc(u?.apto)} · ${new Date(x.ts).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div></div>${badge(x.estado)}</div>${x.obs ? `<div class="text-sm mt-1">${esc(x.obs)}</div>` : ''}${acc}`); };
+V.trab.port = () => { const c = cond(U.cid), l = S.port.filter(x => x.cid === c.id).sort((a, z) => z.ts - a.ts).slice(0, 20);
+  return (U.activo ? card(h2('Registrar llegada') + sel('pt_u', apts(c.id).map(u => [u.id, `${UL(c)} ${u.apto} · ${u.nombre}`])) + sel('pt_t', PTIPOS.map(x => [x, x])) + inp('pt_n', 'Nombre o empresa (ej. Rappi, Juan Pérez)') + inp('pt_o', 'Observación (opcional)') + btn('ptAdd', 'Registrar y avisar al vecino'))
+    : card('<div class="text-sm">Inicia tu turno para registrar llegadas y visitas.</div>')) + h2('Últimos registros') + (l.map(portCard).join('') || card('Sin registros')); };
+V.inq.port = () => S.port.filter(x => x.uid === U.id).sort((a, z) => z.ts - a.ts).slice(0, 20).map(portCard).join('') || card('Sin llegadas registradas');
+const NOV = ['Mudanza', 'Obra o reparación', 'Entrega de materiales', 'Portón abierto', 'Visita de contratista', 'Otro'];
+const novView = () => { const c = cond(U.cid), adm = U.rol === 'adm', l = S.nov.filter(n => n.cid === c.id).sort((a, b) => a.estado === b.estado ? b.ts - a.ts : a.estado === 'Activa' ? -1 : 1);
+  return (U.rol === 'trab' && !U.activo ? card('<div class="text-sm">Inicia tu turno para registrar novedades.</div>') : card(h2('Informar novedad') + sel('nv_t', NOV.map(x => [x, x])) + (U.rol === 'inq' ? '' : sel('nv_u', [['', 'Área común / general'], ...apts(c.id).map(u => [u.id, `${UL(c)} ${u.apto} · ${u.nombre}`])])) + inp('nv_f', 'Fecha', 'date')
+    + '<textarea id="nv_d" class="field" placeholder="Descripción (ej. mudanza, portón abierto, esperando materiales)"></textarea>' + btn('novAdd', 'Publicar novedad')))
+  + (l.map(n => { const u = n.uid ? usr(n.uid) : null, puede = adm || n.por === U.id;
+    return card(`<div class="flex justify-between items-start"><div><div class="ttl" style="margin:0">${esc(n.tipo)}</div><div class="text-xs text-gray-500">${u ? UL(c) + ' ' + esc(u.apto) : 'Área común'} · ${n.fecha} · ${esc(usr(n.por)?.nombre || '')}</div></div>${badge(n.estado)}</div><div class="text-sm mt-2">${esc(n.desc)}</div>
+      ${puede ? `<div class="flex gap-2 mt-2">${n.estado === 'Activa' ? btn('novFin', 'Marcar finalizada', n.id, 'bg-gray-700') : ''}${adm ? btn('novDel', ic('x', 14), n.id, 'bg-red-600') : ''}</div>` : ''}`); }).join('') || card('Sin novedades por ahora')) + (adm ? h2('Portería (últimos registros)') + (S.port.filter(x => x.cid === c.id).sort((a, z) => z.ts - a.ts).slice(0, 15).map(portCard).join('') || card('Sin registros')) : ''); };
+['adm', 'inq', 'trab'].forEach(r => V[r].nov = novView);
+const mesSel = mk => card(`<div class="text-xs text-gray-500 mb-1">Mes</div><select id="mes" class="field" style="margin:0">${meses().map(m => `<option value="${m}" ${m === mk ? 'selected' : ''}>${mesLabel(m)}</option>`).join('')}</select>`);
+const numF = (id, l, v0) => `<label class="text-xs text-gray-600">${l}</label><input id="${id}" type="number" step="any" value="${v0}" class="field">`;
+V.adm.per = () => { const c = cond(U.cid), mk = S.mes || mkey(Date.now()), ws = trabs(c.id), cf = CF(c);
+  return mesSel(mk)
+  + ws.map(u => { const r = resumen(u, mk); return card(`<div class="flex justify-between items-start"><div><div class="ttl" style="margin:0">${u.activo ? '<i class="dot ok"></i>' : '<i class="dot off"></i>'}${esc(u.nombre)}</div><div class="text-xs text-gray-500">${esc(u.cargo)} · ${esc(u.horario)} · usuario ${esc(u.user)}</div></div><div class="text-right"><div class="text-xs text-gray-500">A pagar</div><div class="font-bold">${$$(r.pago, c.moneda)}</div></div></div>
+    <div class="grid grid-cols-4 gap-1 text-center my-2">${[['Días', r.dias], ['Normal', r.hn.toFixed(1) + ' h'], ['Extra', r.he.toFixed(1) + ' h'], ['Feriado', r.hf.toFixed(1) + ' h']].map(([a, b]) => `<div class="bg-gray-50 rounded-lg py-1"><div class="text-xs text-gray-500">${a}</div><div class="text-sm font-semibold">${b}</div></div>`).join('')}</div>
+    ${r.pend ? `<div class="text-xs text-red-600 mb-2">${r.pend} turno(s) sin cerrar o por revisar. Corrígelos en Horarios.</div>` : ''}
+    <div class="flex gap-2 items-center"><input id="tf${u.id}" type="number" step="any" placeholder="Tarifa/h: ${u.tarifa || 0}" class="field" style="width:130px;margin:0">${btn('tarifa', 'Guardar', u.id, 'bg-gray-700')}<div class="flex-1"></div>${btn('recPago', ic('file', 16) + ' Recibo', u.id)}</div>
+    ${S.regs.filter(g => g.wid === u.id && g.fecha.slice(0, 7) === mk).map(g => `<div class="text-xs flex justify-between items-center mt-2"><span>${g.fecha} · ${g.tipo}${g.horas ? ' ' + g.horas + ' h' : ''}${g.monto ? ' ' + $$(g.monto) : ''}${g.nota ? ' · ' + esc(g.nota) : ''}</span>${btn('delReg', ic('x', 14), g.id, 'bg-red-600')}</div>`).join('')}`); }).join('')
+  + card(h2('Reglas de pago') + '<div class="text-xs text-gray-500 mb-2">Ajústalas según la ley y las costumbres de tu país. Las horas que pasen de la jornada se pagan como extra automáticamente.</div>'
+    + numF('cf_j', 'Jornada normal (horas por día)', cf.jornada) + numF('cf_e', 'Recargo por hora extra (%)', cf.extraPct) + numF('cf_f', 'Recargo por feriado trabajado (%)', cf.feriadoPct) + numF('cf_m', 'Máximo de horas por turno (para detectar olvidos)', cf.maxTurno) + btn('saveCfg', 'Guardar reglas'))
+  + card(h2('Agregar día libre, feriado u otro') + (ws.length ? sel('r_w', ws.map(u => [u.id, u.nombre])) : '') + sel('r_t', TIPOS.map(x => [x, x])) + inp('r_f', 'Fecha', 'date') + inp('r_h', 'Horas (feriado o extra)', 'number') + inp('r_m', 'Monto (bono / descuento)', 'number') + inp('r_n', 'Nota (opcional)') + btn('addReg', 'Guardar registro'))
   + card(h2('Nuevo trabajador') + inp('w_u', 'Usuario') + inp('w_p', 'Clave') + inp('w_n', 'Nombre completo') + sel('w_c', ['Vigilante', 'Conserje', 'Limpieza', 'Mantenimiento'].map(x => [x, x])) + inp('w_h', 'Horario (ej. 07:00 - 15:00)') + inp('w_t', 'Tarifa por hora', 'number') + btn('addWorker', 'Agregar')); };
+V.adm.hoja = () => { const c = cond(U.cid), mk = S.mes || mkey(Date.now()), ws = trabs(c.id), stale = S.turnos.filter(t => t.cid === c.id && estT(t) === 'Sin cierre');
+  return mesSel(mk)
+  + (stale.length ? card(`<div class="ttl text-red-700">Turnos sin cerrar (${stale.length})</div><div class="text-xs text-gray-500 mb-2">El trabajador no finalizó. Indica la hora de salida real; hasta entonces no se pagan.</div>` + stale.map(t => `<div class="flex items-center gap-2 mb-2"><div class="text-sm flex-1">${esc(usr(t.wid).nombre)}<div class="text-xs text-gray-500">${fd(t.ini)} · entrada ${hh(t.ini)}</div></div><input id="cf${t.id}" type="time" class="field" style="width:120px;margin:0">${btn('cerrarT', 'Cerrar', t.id)}</div>`).join('')) : '')
+  + ws.map(u => { const l = S.turnos.filter(t => t.wid === u.id && mkey(t.ini) === mk).sort((a, b) => b.ini - a.ini), r = resumen(u, mk);
+    return card(`<div class="flex justify-between items-start"><div><div class="ttl" style="margin:0">${esc(u.nombre)}</div><div class="text-xs text-gray-500">${esc(u.cargo)}</div></div><div class="text-right text-xs text-gray-500">${r.dias} día(s)<div class="text-sm font-bold text-gray-800">${r.ht.toFixed(1)} h</div></div></div>
+      <div class="flex gap-2 my-2 items-center"><input id="hz${u.id}" class="field" style="margin:0" value="${esc(u.horario)}" placeholder="Horario asignado">${btn('horario', 'Guardar', u.id, 'bg-gray-700')}</div>
+      ${l.map(t => edT === t.id ? `<div class="py-2 border-t"><div class="text-xs mb-1">${fd(t.ini)}: entrada y salida</div><div class="flex gap-2 items-center"><input id="ei${t.id}" type="time" class="field" style="margin:0" value="${hh(t.ini)}"><input id="ef${t.id}" type="time" class="field" style="margin:0" value="${t.fin ? hh(t.fin) : ''}">${btn('saveT', 'Guardar', t.id)}${btn('cancelT', ic('x', 14), '', 'bg-gray-700')}</div></div>`
+        : `<div class="flex items-center justify-between py-2 border-t text-sm"><div><div>${fd(t.ini)}</div><div class="text-xs text-gray-500">${hh(t.ini)} a ${t.fin ? hh(t.fin) : '--:--'} · ${hrs(t).toFixed(1)} h</div></div><div class="flex items-center gap-2">${badge(estT(t))}${btn('editT', ic('edit', 14), t.id, 'bg-gray-700')}${btn('delT', ic('x', 14), t.id, 'bg-red-600')}</div></div>`).join('') || '<div class="text-xs text-gray-400">Sin turnos este mes</div>'}`); }).join('')
+  + card(h2('Agregar turno manual') + (ws.length ? sel('tw_w', ws.map(u => [u.id, u.nombre])) : '') + inp('tw_f', 'Fecha', 'date') + inp('tw_i', 'Entrada', 'time') + inp('tw_o', 'Salida', 'time') + btn('addTurno', 'Agregar turno')); };
 const areasBase = () => { const c = cond(U.cid); return S.areas.filter(a => a.cid === c.id).map(a => {
   const ocu = S.reservas.filter(r => r.aid === a.id && r.estado !== 'Rechazada' && r.fecha >= day(0)).sort((x, y) => (x.fecha + x.desde).localeCompare(y.fecha + y.desde));
   return card(`<b>${esc(a.nombre)}</b> · ${a.precio ? $$(a.precio, c.moneda) + ' por reserva' : 'Gratis'}<div class="text-sm text-gray-600">${esc(a.desc)}</div>${ocu.length ? '<div class="text-xs mt-1">Ocupado: ' + ocu.map(r => `${r.fecha} ${r.desde}-${r.hasta}`).join(' · ') + '</div>' : ''}`); }).join('') || card('Aún no hay áreas comunes'); };
@@ -160,27 +235,51 @@ V.adm.areas = () => areasBase() + card(h2('Nueva área común') + inp('ar_n', 'N
 V.inq.areas = () => { const as = S.areas.filter(a => a.cid === U.cid);
   return areasBase() + (as.length ? card(h2('Reservar') + sel('rs_a', as.map(a => [a.id, a.nombre])) + inp('rs_f', 'Fecha', 'date') + inp('rs_d', 'Desde', 'time') + inp('rs_h', 'Hasta', 'time') + btn('reservar', 'Solicitar reserva')) : '')
     + h2('Mis reservas') + (S.reservas.filter(r => r.uid === U.id).map(r => resCard(r, false)).join('') || card('Aún no tienes reservas')); };
-V.adm.gas = () => { const c = cond(U.cid), ab = S.gastos.filter(g => g.cid === c.id && !g.cerrado), cal = calc(c.id), ci = S.cierre[c.id];
-  return card(h2('Gastos abiertos del mes') + (ab.map(g => `<div class="text-sm flex justify-between"><span>${g.tipo === 'g' ? '🏢' : '🚗'} ${esc(g.desc)}</span><b>${$$(g.m, c.moneda)}</b></div>`).join('') || '<div class="text-sm text-gray-500">Sin gastos abiertos</div>'))
-  + card(h2('Registrar gasto') + sel('g_t', [['g', 'General (por alícuota/pisos)'], ['c', 'Cochera (solo con cochera)']]) + inp('g_d', 'Descripción') + inp('g_m', 'Monto', 'number') + btn('addGasto', 'Registrar'))
-  + card(h2('Vista previa de reparto') + cal.map(x => `<div class="text-xs border-b py-1">${UL()} ${esc(x.u.apto)}: ${$$(x.gen)} + cochera ${$$(x.coc)} + extra ${$$(x.ext)} = <b>${$$(x.total, c.moneda)}</b></div>`).join('') + '<div class="mt-2">' + btn('cierre', 'Cerrar mes y enviar recibos', '', 'bg-green-600') + '</div>')
-  + (ci ? card(h2('Envío masivo') + ci.map(id => { const r = S.recibos.find(x => x.id === id), u = usr(r.uid);
-    const m = `Hola ${u.nombre}, tu recibo de ${r.mes} (${UL()} ${u.apto}) es ${$$(r.total, c.moneda)}. Código ${r.code}. Ver: ${location.origin}/#recibo=${r.code}`;
-    return `<div class="text-sm border-b py-2"><b>${UL()} ${esc(u.apto)}</b> ${esc(u.nombre)}<div class="text-xs text-gray-500">📱 Publicado en APK ✓ · 📧 ${esc(u.mail)} (simulado) ✓</div>
-      <a target="_blank" href="https://wa.me/${u.tel}?text=${encodeURIComponent(m)}" class="inline-block mt-1 bg-green-500 text-white text-xs rounded px-2 py-1">WhatsApp</a></div>`; }).join('')) : '');
+const bal = cid => {
+  const cob = sm(S.pagos.filter(p => p.cid === cid && p.estado === 'Aprobado'), p => p.m), cj = S.caja.filter(x => x.cid === cid);
+  const ing = sm(cj.filter(x => x.tipo === 'Ingreso'), x => x.m), egr = sm(cj.filter(x => x.tipo === 'Egreso'), x => x.m);
+  const gp = sm(S.gastos.filter(g => g.cid === cid && g.pag), g => g.m), deuda = sm(S.gastos.filter(g => g.cid === cid && !g.pag), g => g.m);
+  const porCobrar = sm(S.recibos.filter(r => r.cid === cid), r => Math.max(0, r.total - paid(r))), caja = cob + ing - gp - egr;
+  return { cob, ing, egr, gp, deuda, porCobrar, caja, proy: caja + porCobrar - deuda };
 };
-
+const kpi = (a, x, c) => `<div class="bg-gray-50 rounded-lg py-2 text-center"><div class="text-xs text-gray-500">${a}</div><div class="text-sm font-bold ${x < 0 ? 'text-red-600' : ''}">${$$(x, c.moneda)}</div></div>`;
+const balCard = (c, b) => card(`<div class="text-xs text-gray-500">Caja chica disponible</div><div class="text-3xl font-bold ${b.caja < 0 ? 'text-red-600' : ''}">${$$(b.caja, c.moneda)}</div>
+  <div class="grid grid-cols-3 gap-2 mt-3">${kpi('Por cobrar', b.porCobrar, c)}${kpi('Por pagar', b.deuda, c)}${kpi('Balance', b.proy, c)}</div><div class="text-xs text-gray-500 mt-2">Balance = caja + por cobrar - por pagar</div>`);
+const dinero = c => { const b = bal(c.id), ab = S.gastos.filter(g => g.cid === c.id && !g.cerrado), ult = S.recibos.filter(r => r.cid === c.id).slice(-1)[0]?.mes, src = ab.length ? ab : S.gastos.filter(g => g.cid === c.id && g.mes === ult), tot = sum(src), cats = {};
+  src.forEach(g => cats[g.cat || 'Otros'] = (cats[g.cat || 'Otros'] || 0) + g.m);
+  return card(h2('¿A dónde va el dinero?') + `<div class="text-xs text-gray-500 mb-2">${ab.length ? 'Gastos del mes en curso' : 'Gastos del último mes cerrado'}</div>`
+    + (Object.entries(cats).sort((a, z) => z[1] - a[1]).map(([k, m]) => `<div class="mb-2"><div class="flex justify-between text-sm"><span>${esc(k)}</span><span>${$$(m, c.moneda)} · ${(m / tot * 100).toFixed(0)}%</span></div><div class="rounded bg-gray-100" style="height:8px"><div class="rounded" style="height:8px;width:${(m / tot * 100).toFixed(0)}%;background:var(--c)"></div></div></div>`).join('') || '<div class="text-sm text-gray-500">Aún no hay gastos registrados</div>'))
+    + card(h2('Fondo del edificio') + `<div class="grid grid-cols-3 gap-2">${kpi('En caja', b.caja, c)}${kpi('Por cobrar', b.porCobrar, c)}${kpi('Por pagar', b.deuda, c)}</div>`); };
+V.adm.caja = () => { const c = cond(U.cid), b = bal(c.id), pend = S.gastos.filter(g => g.cid === c.id && !g.pag), mv = S.caja.filter(x => x.cid === c.id).sort((a, z) => z.ts - a.ts);
+  return balCard(c, b)
+  + card(h2('Por pagar') + (pend.map(g => `<div class="flex justify-between items-center text-sm py-2 border-t"><div>${esc(g.cat || 'Otros')} · ${esc(g.desc)}<div class="text-xs text-gray-500">${$$(g.m, c.moneda)}${g.mes ? ' · ' + esc(g.mes) : ''}</div></div>${btn('gPag', 'Marcar pagado', g.id, 'bg-gray-700')}</div>`).join('') || '<div class="text-sm text-gray-500">Sin deudas pendientes</div>'))
+  + card(h2('Cómo se compone la caja') + `<div class="text-sm">Pagos aprobados: <b>${$$(b.cob, c.moneda)}</b></div><div class="text-sm">Ingresos manuales: <b>${$$(b.ing, c.moneda)}</b></div><div class="text-sm">Gastos pagados: <b>${$$(b.gp, c.moneda)}</b></div><div class="text-sm">Egresos manuales: <b>${$$(b.egr, c.moneda)}</b></div>`)
+  + card(h2('Movimiento de caja chica') + sel('cj_t', [['Ingreso', 'Ingreso'], ['Egreso', 'Egreso']]) + inp('cj_d', 'Descripción (ej. compra de bombillos)') + inp('cj_m', 'Monto', 'number') + btn('cjAdd', 'Registrar')
+    + mv.map(x => `<div class="flex justify-between items-center text-sm py-2 border-t"><div>${esc(x.desc)}<div class="text-xs text-gray-500">${x.fecha}</div></div><div class="flex items-center gap-2"><b class="${x.tipo === 'Egreso' ? 'text-red-600' : 'text-green-600'}">${x.tipo === 'Egreso' ? '-' : '+'}${$$(x.m, c.moneda)}</b>${btn('cjDel', ic('x', 14), x.id, 'bg-red-600')}</div></div>`).join('')); };
+const CATS = ['Agua', 'Luz', 'Trabajadores', 'Contratas', 'Mantenimiento', 'Limpieza e insumos', 'Seguros', 'Ascensor', 'Gas', 'Fondo de reserva', 'Otros'];
+const REP = [['g', 'Por dimensión (alícuota)'], ['i', 'Partes iguales por unidad'], ['c', 'Solo unidades con cochera']];
+V.adm.gas = () => { const c = cond(U.cid), ab = S.gastos.filter(g => g.cid === c.id && !g.cerrado), cal = calc(c.id), ci = S.cierre[c.id], cats = [...new Set([...CATS, ...ab.map(g => g.cat || 'Otros')])];
+  return card(`<div class="flex justify-between items-end"><div><div class="text-xs text-gray-500">Gastos abiertos del mes</div><div class="text-2xl font-bold">${$$(sum(ab), c.moneda)}</div></div><div class="text-xs text-gray-500 text-right">${ab.length} partida(s)<br>${cal.length} unidad(es)</div></div>`)
+  + cats.filter(k => ab.some(g => (g.cat || 'Otros') === k)).map(k => { const it = ab.filter(g => (g.cat || 'Otros') === k);
+    return card(`<div class="flex justify-between"><div class="ttl" style="margin:0">${esc(k)}</div><b>${$$(sum(it), c.moneda)}</b></div>${it.map(g => `<div class="flex justify-between items-center text-sm py-1 border-t mt-1"><div>${esc(g.desc || '-')}<div class="text-xs text-gray-500">${REP.find(r => r[0] === g.tipo)?.[1] || ''}${g.ref ? ' · ref ' + esc(g.ref) : ''}</div></div><div class="flex items-center gap-2">${$$(g.m)}${btn('delG', ic('x', 14), g.id, 'bg-red-600')}</div></div>`).join('')}`); }).join('')
+  + card(h2('Agregar gasto') + sel('g_k', CATS.map(x => [x, x])) + inp('g_d', 'Descripción (proveedor, mes, detalle...)') + inp('g_m', 'Monto', 'number') + sel('g_t', REP) + sel('g_p', [['0', 'Por pagar al proveedor'], ['1', 'Ya pagado']]) + inp('g_r', 'Referencia o factura (opcional)') + btn('addGasto', 'Registrar gasto')
+    + '<div class="mt-2">' + btn('gastoTrab', ic('users', 16) + ' Traer pago del personal', '', 'bg-gray-700') + '</div><div class="text-xs text-gray-500 mt-1">Usa el mes elegido en Personal u Horarios.</div>')
+  + card(h2('Reparto por unidad') + cal.map(x => `<div class="py-2 border-t"><div class="flex justify-between text-sm"><b>${UL(c)} ${esc(x.u.apto)} · ${esc(x.u.nombre)}</b><b>${$$(x.total, c.moneda)}</b></div><div class="text-xs text-gray-500">${Object.entries(x.det.reduce((g, d) => (g[d.c] = (g[d.c] || 0) + d.m, g), {})).map(([k, v]) => `${esc(k)} ${$$(v)}`).join(' · ') || 'Sin gastos'}</div></div>`).join('') + '<div class="mt-3">' + btn('cierre', 'Cerrar mes y enviar recibos', '', 'bg-green-600') + '</div>')
+  + (ci ? card(h2('Envío masivo') + ci.map(id => { const r = S.recibos.find(x => x.id === id), u = usr(r.uid);
+    const m = `Hola ${u.nombre}, tu recibo de ${r.mes} (${UL(c)} ${u.apto}) es ${$$(r.total, c.moneda)}. Código ${r.code}. Ver: ${location.origin}/#recibo=${r.code}`;
+    return `<div class="text-sm border-b py-2"><b>${UL(c)} ${esc(u.apto)}</b> ${esc(u.nombre)}<div class="text-xs text-gray-500">APK: publicado · Correo: ${esc(u.mail)} (simulado)</div>
+      <a target="_blank" href="https://wa.me/${u.tel}?text=${encodeURIComponent(m)}" class="inline-block mt-1 bg-green-500 text-white text-xs rounded px-2 py-1">WhatsApp</a></div>`; }).join('')) : ''); };
 V.adm.pag = () => { const c = cond(U.cid), l = S.pagos.filter(p => p.cid === c.id);
   return l.map(p => { const r = S.recibos.find(x => x.id === p.rid), u = usr(p.uid);
     return card(`<b>${UL()} ${esc(u.apto)}</b> · ${esc(u.nombre)} · ${esc(r.mes)} ${badge(p.estado === 'Aprobado' ? 'Pagado' : p.estado === 'Rechazado' ? 'Mora' : 'Pendiente')}
     <div class="text-sm">Reporta ${$$(p.m, c.moneda)} de ${$$(r.total, c.moneda)} · ref ${esc(p.ref)}</div>
     ${p.foto ? `<img src="${p.foto}" class="w-full max-h-60 object-contain my-2 rounded">` : '<div class="text-xs text-gray-400">Sin foto</div>'}
-    <div class="flex gap-2 mb-2">${p.foto ? btn('bajarFoto', '⬇️ Foto', p.id, 'bg-gray-700') : ''}${btn('bajarRecibo', '⬇️ Recibo', r.code, 'bg-gray-700')}</div>
+    <div class="flex gap-2 mb-2">${p.foto ? btn('bajarFoto', ic('download', 16) + ' Foto', p.id, 'bg-gray-700') : ''}${btn('bajarRecibo', ic('download', 16) + ' Recibo', r.code, 'bg-gray-700')}</div>
     ${p.estado === 'Pendiente' ? `<div class="flex gap-2 mt-2">${btn('pay', 'Aprobar', p.id + '|ok', 'bg-green-600')}${btn('pay', 'Rechazar', p.id + '|no', 'bg-red-600')}</div>` : `<div class="text-xs">${p.estado}</div>`}`); }).join('') || card('Sin pagos reportados'); };
 
 const buzon = adm => { const c = cond(U.cid);
   const l = S.msgs.filter(m => m.cid === c.id && (adm || m.uid === U.id));
-  return card(h2('Cartelera') + S.avisos.filter(a => a.cid === c.id).map(a => `<div class="text-sm">📌 ${esc(a.texto)}</div>`).join('')
+  return card(h2('Cartelera') + S.avisos.filter(a => a.cid === c.id).map(a => `<div class="text-sm"> ${esc(a.texto)}</div>`).join('')
     + (adm ? inp('av', 'Nuevo aviso') + btn('aviso', 'Publicar') : '') + (c.wa ? `<div class="mt-2"><a target="_blank" href="${esc(c.wa)}" class="text-green-600 text-sm underline">Grupo de WhatsApp</a></div>` : ''))
   + (adm ? card(h2('Enlace del grupo de WhatsApp') + inp('wa', 'https://chat.whatsapp.com/...') + btn('saveWa', 'Guardar')) : card(h2('Enviar mensaje') + sel('b_t', ['Duda', 'Sugerencia', 'Queja'].map(x => [x, x])) + `<textarea id="b_x" class="field" placeholder="Escribe aquí"></textarea>` + btn('msg', 'Enviar')))
   + l.map(m => card(`<div class="text-xs text-gray-500">${esc(m.tipo)} · ${esc(m.nombre)}</div><div class="text-sm">${esc(m.texto)}</div>${m.resp ? `<div class="text-sm text-main mt-1">↳ ${esc(m.resp)}</div>` : adm ? `<input id="rp${m.id}" class="border rounded p-1 text-sm w-full my-1" placeholder="Responder">${btn('reply', 'Responder', m.id)}` : ''}`)).join(''); };
@@ -189,27 +288,27 @@ V.inq.bz = () => buzon(false);
 
 V.inq.res = () => { const c = cond(U.cid), cal = calc(c.id), me = cal.find(x => x.u.id === U.id), ab = S.gastos.filter(g => g.cid === c.id && !g.cerrado);
   return card(h2('Mes en curso') + `<div class="text-sm">Gasto total del edificio: <b>${$$(sum(ab), c.moneda)}</b></div>`
-    + ab.map(g => `<div class="text-xs flex justify-between"><span>${g.tipo === 'g' ? '🏢' : '🚗'} ${esc(g.desc)}</span><span>${$$(g.m)}</span></div>`).join(''))
-  + (me ? card(h2('Tu cuota exacta') + `<div class="text-sm">Cuota por dimensión (${U.pisos} piso/s): ${$$(me.gen, c.moneda)}</div><div class="text-sm">Cochera (${U.cocheras}): ${$$(me.coc, c.moneda)}</div><div class="text-sm">Cargos extra: ${$$(me.ext, c.moneda)}</div><div class="text-xl font-bold mt-1">${$$(me.total, c.moneda)}</div>`) : ''); };
+    + ab.map(g => `<div class="text-xs flex justify-between"><span>${esc(g.cat || 'Otros')} · ${esc(g.desc)}</span><span>${$$(g.m)}</span></div>`).join(''))
+  + (me ? card(h2('Tu cuota exacta') + lineas({ det: me.det }).map(([a, b]) => `<div class="flex justify-between text-sm py-1"><span>${esc(a)}</span><span>${$$(b, c.moneda)}</span></div>`).join('') + `<div class="flex justify-between font-bold border-t mt-2 pt-2"><span>Total</span><span>${$$(me.total, c.moneda)}</span></div>`) : '') + dinero(c); };
 V.inq.cta = () => { const c = cond(U.cid); return S.recibos.filter(r => r.uid === U.id).map(r => card(`<b>${esc(r.mes)}</b> ${badge(stat(r))}<div class="text-sm">Total ${$$(r.total, c.moneda)} · pagado ${$$(paid(r), c.moneda)}</div>${btn('ver', 'Ver recibo', r.code)}`)).join('') || card('Sin recibos'); };
 V.inq.pagar = () => { const c = cond(U.cid), pend = S.recibos.filter(r => r.uid === U.id && stat(r) !== 'Pagado');
   return card(h2('Reportar pago') + (pend.length ? sel('p_r', pend.map(r => [r.id, `${r.mes} (debe ${$$(r.total - paid(r), c.moneda)})`])) + inp('p_m', 'Monto', 'number') + inp('p_f', 'Referencia')
     + `<input id="p_i" type="file" accept="image/*" class="text-sm mb-2 w-full">` + btn('report', 'Enviar comprobante') : 'No tienes deudas pendientes')); };
 V.inq.turno = () => { const mk = mkey(Date.now()), ws = trabs(U.cid);
-  return card(h2('Personal en turno ahora') + (ws.filter(u => u.activo).map(u => `<div class="text-sm py-1">🟢 <b>${esc(u.nombre)}</b> · ${esc(u.cargo)} · ${esc(u.horario)} (desde ${u.inicio})</div>`).join('') || 'Nadie en turno'))
-  + card(h2('Días trabajados este mes') + ws.map(u => { const r = resumen(u, mk); return `<div class="text-sm py-1 border-b"><b>${esc(u.nombre)}</b> · ${esc(u.cargo)}<div class="text-xs text-gray-500">📅 ${r.dias} día(s) · ⏱️ ${r.hn.toFixed(1)} h${r.libres ? ' · ' + r.libres + ' libre(s)' : ''}</div></div>`; }).join('')); };
+  return card(h2('Personal en turno ahora') + (ws.filter(u => u.activo).map(u => `<div class="text-sm py-1"><i class="dot ok"></i> <b>${esc(u.nombre)}</b> · ${esc(u.cargo)} · ${esc(u.horario)} (desde ${u.inicio})</div>`).join('') || 'Nadie en turno'))
+  + card(h2('Días trabajados este mes') + ws.map(u => { const r = resumen(u, mk); return `<div class="text-sm py-1 border-b"><b>${esc(u.nombre)}</b> · ${esc(u.cargo)}<div class="text-xs text-gray-500"> ${r.dias} día(s) · ${r.ht.toFixed(1)} h${r.libres ? ' · ' + r.libres + ' libre(s)' : ''}</div></div>`; }).join('')); };
 V.trab.main = () => { const r = resumen(U, mkey(Date.now())), ult = S.turnos.filter(t => t.wid === U.id).sort((a, b) => b.ini - a.ini).slice(0, 6);
   return card(`<div class="text-center py-6"><div class="text-xl font-bold">${esc(U.nombre)}</div><div>${esc(U.cargo)} · ${esc(U.horario)}</div>
-  <div class="my-4 text-lg">${U.activo ? '🟢 En turno desde ' + U.inicio : '⚪ Fuera de turno'}</div>
+  <div class="my-4 text-lg">${U.activo ? '<i class="dot ok"></i> En turno desde ' + U.inicio : '<i class="dot off"></i> Fuera de turno'}</div>
   <button data-a="turno" class="w-full py-8 text-xl font-bold text-white rounded-2xl ${U.activo ? 'bg-red-600' : 'bg-green-600'}">${U.activo ? 'Finalizar Turno' : 'Iniciar Turno (Estoy trabajando)'}</button></div>`)
-  + card(h2('Mi mes') + `<div class="text-sm mb-2">📅 ${r.dias} día(s) trabajado(s) · ⏱️ ${r.hn.toFixed(1)} h${r.libres ? ' · ' + r.libres + ' libre(s)' : ''}</div>` + ult.map(t => `<div class="text-xs flex justify-between border-b py-1"><span>${new Date(t.ini).toLocaleDateString('es')} ${hh(t.ini)} → ${t.fin ? hh(t.fin) : 'en curso'}</span><b>${hrs(t).toFixed(1)} h</b></div>`).join('')); };
+  + card(h2('Mi mes') + (S.turnos.some(t => t.wid === U.id && estT(t) === 'Sin cierre') ? '<div class="text-xs text-red-600 mb-2">Tienes un turno anterior sin cerrar. Avisa a tu administrador para corregirlo.</div>' : '') + `<div class="text-sm mb-2"> ${r.dias} día(s) trabajado(s) · ${r.ht.toFixed(1)} h${r.libres ? ' · ' + r.libres + ' libre(s)' : ''}</div>` + ult.map(t => `<div class="text-xs flex justify-between border-b py-1"><span>${new Date(t.ini).toLocaleDateString('es')} ${hh(t.ini)} → ${t.fin ? hh(t.fin) : 'en curso'}</span><span>${badge(estT(t))} <b>${hrs(t).toFixed(1)} h</b></span></div>`).join('')); };
 
 function loginView() {
-  const demos = [['super', 'Super-Admin'], ['admin1', 'Admin Los Pinos'], ['apto201', 'Inquilino 201'], ['pedro', 'Trabajador'], ['admin3', 'Admin Conjunto'], ['apto5a', 'Edificio suspendido']];
-  return `<div class="p-6 pt-16"><div class="text-center"><div class="inline-flex w-20 h-20 rounded-3xl items-center justify-center text-4xl btn-main shadow-lg">🏢</div></div><h1 class="text-3xl font-bold text-center mt-3">CondoControl</h1><p class="text-center text-sm text-gray-500 mb-6">Administración de condominios</p>
+  const demos = [['super', 'Super-Admin', 'super'], ['admin1', 'Admin Los Pinos', 'adm'], ['admin3', 'Admin Conjunto', 'adm'], ['apto201', 'Apto 201', 'inq'], ['casa12', 'Casa 12', 'inq'], ['pedro', 'Seguridad', 'trab'], ['ana', 'Conserje', 'trab'], ['apto5a', 'Edificio suspendido', 'inq']].filter(d => PERM[MODE].includes(d[2]));
+  return `<div class="p-6 pt-16"><div class="text-center"><div class="inline-flex w-20 h-20 rounded-3xl items-center justify-center btn-main shadow-lg">${ic('building', 36)}</div></div><h1 class="text-3xl font-bold text-center mt-3">${TITLES[MODE]}</h1><p class="text-center text-sm text-gray-500 mb-6">Administración de condominios</p>
   ${inp('l_u', 'Usuario')}${inp('l_p', 'Clave', 'password')}${btn('login', 'Entrar')}
   <div class="mt-6 text-xs text-gray-500">Acceso rápido demo (clave 1234):</div><div class="flex flex-wrap gap-2 mt-2">${demos.map(d => btn('demo', d[1], d[0], 'bg-gray-600')).join('')}</div>
-  <div class="mt-4"><button data-a="reset" class="text-xs underline text-gray-500">Restablecer datos demo</button></div></div>`;
+  ${ONLINE ? '' : `<div class="mt-4"><button data-a="reset" class="text-xs underline text-gray-500">Restablecer datos demo</button></div>`}</div>`;
 }
 function modal() {
   const r = S.recibos.find(x => x.code === S.modal); if (!r) return '';
@@ -217,28 +316,32 @@ function modal() {
   return `<div class="fixed inset-0 bg-black/60 z-40 flex items-center p-4"><div class="bg-white rounded-xl p-4 w-full text-sm">
   <div class="text-center font-bold text-lg">RECIBO DE CONDOMINIO</div><div class="text-center text-xs text-gray-500">${esc(c.nombre)}</div><hr class="my-2">
   <div>${UL()} ${esc(u.apto)} · ${esc(u.nombre)}</div><div>Período: ${esc(r.mes)}</div><div>Vence: ${r.venc}</div>
-  <div class="mt-2 flex justify-between"><span>Cuota por dimensión</span><span>${$$(r.gen, c.moneda)}</span></div><div class="flex justify-between"><span>Cuota de cochera</span><span>${$$(r.coc, c.moneda)}</span></div>
-  <div class="flex justify-between"><span>Cargos extra</span><span>${$$(r.ext, c.moneda)}</span></div><div class="flex justify-between font-bold border-t mt-1 pt-1"><span>TOTAL</span><span>${$$(r.total, c.moneda)}</span></div>
+  <div class="mt-2">${lineas(r).map(([a, b]) => `<div class="flex justify-between"><span>${esc(a)}</span><span>${$$(b, c.moneda)}</span></div>`).join('')}</div>
+  <div class="flex justify-between font-bold border-t mt-1 pt-1"><span>TOTAL</span><span>${$$(r.total, c.moneda)}</span></div>
   <div class="text-xs mt-2">Estado: ${stat(r)} · Código de validación: <b>${r.code}</b></div>
   <div class="flex gap-2 mt-3">${btn('bajarRecibo', 'Descargar', r.code)}${btn('print', 'Imprimir', '', 'bg-gray-600')}${btn('close', 'Cerrar', '', 'bg-gray-600')}</div></div></div>`;
 }
 function render() {
-  theme();
+  theme(); normaliza();
   const app = $('#app');
   if (!U) { app.innerHTML = loginView(); return; }
   const c = U.cid ? cond(U.cid) : null;
-  if (c && c.estado === 'Suspendido') { app.innerHTML = `<div class="p-6 text-center mt-20"><div class="text-5xl">⛔</div><h2 class="font-bold text-xl mt-3">Suscripción vencida</h2><p class="text-sm text-gray-600 my-3">El acceso a ${esc(c.nombre)} está suspendido. Contacta al administrador para renovar el servicio.</p>${btn('logout', 'Salir')}</div>`; return; }
-  const tabs = TABS[U.rol]; if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
-  app.innerHTML = `<div class="hdr flex justify-between items-center"><div><div class="font-bold text-lg">${c ? esc(c.nombre) : 'CondoControl · Super-Admin'}</div><div class="text-xs opacity-80">${esc(U.nombre)}</div></div>${btn('logout', 'Salir', '', 'bg-black/25')}</div>
+  if (c && c.estado === 'Suspendido') { app.innerHTML = `<div class="p-6 text-center mt-20"><div class="inline-flex w-16 h-16 rounded-2xl bg-red-100 text-red-600 items-center justify-center">${ic('lock', 32)}</div><h2 class="font-bold text-xl mt-3">Suscripción vencida</h2><p class="text-sm text-gray-600 my-3">El acceso a ${esc(c.nombre)} está suspendido. Contacta al administrador para renovar el servicio.</p>${btn('logout', 'Salir')}</div>`; return; }
+  const tabs = TABS[U.rol].filter(t => t[0] !== 'port' || U.rol === 'inq' || U.cargo === 'Vigilante'); if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
+  app.innerHTML = `<div class="hdr flex justify-between items-center"><div class="flex items-center gap-3"><div class="logo">${ic('building', 22)}</div><div><div class="font-semibold leading-tight">${c ? esc(c.nombre) : 'CondoControl'}</div><div class="text-xs opacity-80">${esc(U.nombre)} · ${ROLES[U.rol]}</div></div></div>${btn('logout', ic('logout', 16) + ' Salir', '', 'bg-black/25')}</div>
   <main class="p-3 pb-28">${V[U.rol][tab]()}</main>
-  <nav class="nav">${tabs.map(t => `<button data-a="tab" data-x="${t[0]}" class="nb ${t[0] === tab ? 'on' : ''}"><span>${t[2]}</span>${t[1]}${t[0] === 'est' && nun() ? ' 🔔' + nun() : ''}</button>`).join('')}</nav>${S.modal ? modal() : ''}`;
+  <nav class="nav">${tabs.map(t => `<button data-a="tab" data-x="${t[0]}" class="nb ${t[0] === tab ? 'on' : ''}">${ic(t[2], 22)}<em>${t[1]}</em>${bdg(t[0])}</button>`).join('')}</nav>${S.modal ? modal() : ''}`;
 }
 const done = () => { save(); render(); };
 
 const A = {
-  login() { const u = S.users.find(x => x.user === v('l_u') && x.pass === v('l_p')); if (!u) return flash('Usuario o clave incorrectos'); U = u; tab = ''; entrar(); },
-  demo(x) { U = S.users.find(u => u.user === x); tab = ''; entrar(); },
-  logout() { U = null; S.modal = null; render(); },
+  async login() { const nm = v('l_u'), pw = v('l_p'); if (!nm || !pw) return flash('Escribe usuario y clave');
+    let u = ONLINE ? (await findUser(nm).catch(() => null))?.find(x => x.pass === pw) : S.users.find(x => x.user === nm && x.pass === pw);
+    if (!u) return flash('Usuario o clave incorrectos'); if (!PERM[MODE].includes(u.rol)) return flash(WRONG[MODE]);
+    if (ONLINE) { await startSync(S, u.rol === 'super' ? null : u.cid, onRemote); u = S.users.find(x => x.id === u.id) || u; }
+    U = u; tab = ''; visto = null; entrar(); permisoNotif(); },
+  demo(x) { $('#l_u').value = x; $('#l_p').value = '1234'; A.login(); },
+  logout() { if (ONLINE) return location.reload(); U = null; S.modal = null; render(); },
   reset() { S = seed(); save(); flash('Datos restablecidos'); },
   tab(x) { tab = x; render(); },
   newCondo() { const p = v('c_p'); if (!v('c_n') || !v('c_v')) return flash('Nombre y vencimiento obligatorios');
@@ -251,15 +354,18 @@ const A = {
   addExtra(id) { const m = +v('x_m' + id); if (!v('x_d' + id) || !m) return flash('Describe el cargo y el monto'); usr(id).extras.push({ d: v('x_d' + id), m }); done(); },
   addWorker() { if (!v('w_u') || !v('w_p') || !v('w_n')) return flash('Completa usuario, clave y nombre');
     S.users.push({ id: uid(), rol: 'trab', cid: U.cid, user: v('w_u'), pass: v('w_p'), nombre: v('w_n'), cargo: v('w_c'), horario: v('w_h'), tarifa: +v('w_t') || 0, activo: false, inicio: '' }); done(); },
-  addGasto() { const m = +v('g_m'); if (!v('g_d') || !m) return flash('Descripción y monto obligatorios'); S.gastos.push({ id: uid(), cid: U.cid, tipo: v('g_t'), desc: v('g_d'), m }); done(); },
+  addGasto() { const m = +v('g_m'); if (!v('g_d') || !m) return flash('Descripción y monto obligatorios'); S.gastos.push({ id: uid(), cid: U.cid, cat: v('g_k') || 'Otros', tipo: v('g_t'), desc: v('g_d'), ref: v('g_r'), pag: v('g_p') === '1', m }); done(); },
+  delG(id) { S.gastos = S.gastos.filter(g => g.id !== id); done(); },
+  gastoTrab() { const mk = S.mes || mkey(Date.now()), t = sm(trabs(U.cid), w => resumen(w, mk).pago); if (!(t > 0)) return flash('No hay pagos de personal en ese mes');
+    S.gastos.push({ id: uid(), cid: U.cid, cat: 'Trabajadores', tipo: 'g', desc: 'Pago de personal ' + mesLabel(mk), ref: '', m: +t.toFixed(2) }); done(); },
   async cierre() { const cid = U.cid;
     if (!S.gastos.some(g => g.cid === cid && !g.cerrado)) return flash('No hay gastos abiertos');
     const mes = new Date().toLocaleDateString('es', { month: 'long', year: 'numeric' }), ids = [];
     for (const x of calc(cid)) {
-      const r = { id: uid(), cid, uid: x.u.id, mes, gen: x.gen, coc: x.coc, ext: x.ext, total: x.total, venc: day(10), code: 'CC-' + Math.random().toString(36).slice(2, 8).toUpperCase() };
+      const r = { id: uid(), cid, uid: x.u.id, mes, gen: x.gen, coc: x.coc, igu: x.igu, ext: x.ext, det: x.det, total: x.total, venc: day(10), code: 'CC-' + Math.random().toString(36).slice(2, 8).toUpperCase() };
       S.recibos.push(r); ids.push(r.id); x.u.extras = []; await sendEmail(x.u, r);
     }
-    S.gastos.filter(g => g.cid === cid).forEach(g => g.cerrado = true); S.cierre[cid] = ids; done(); flash('Recibos publicados y enviados'); },
+    S.gastos.filter(g => g.cid === cid).forEach(g => { if (!g.cerrado) g.mes = mes; g.cerrado = true; }); S.cierre[cid] = ids; done(); flash('Recibos publicados y enviados'); },
   pay(x) { const [id, op] = x.split('|'), p = S.pagos.find(q => q.id === id); p.estado = op === 'ok' ? 'Aprobado' : 'Rechazado'; done(); },
   aviso() { if (!v('av')) return; S.avisos.push({ id: uid(), cid: U.cid, texto: v('av') }); done(); },
   saveWa() { cond(U.cid).wa = v('wa'); done(); },
@@ -273,6 +379,28 @@ const A = {
   bajarFoto(id) { const p = S.pagos.find(q => q.id === id), u = usr(p.uid), ext = p.foto.slice(5, p.foto.indexOf(';')).split('/')[1] || 'jpg'; bajar(`comprobante-apto${u.apto}-${p.ref.replace(/[^\w-]/g, '')}.${ext}`, p.foto); },
   bajarRecibo(code) { const r = S.recibos.find(x => x.code === code); bajar(`recibo-${r.code}.png`, reciboImg(r)); },
   col(x) { U.color = x; done(); }, bgc(x) { U.bg = x; done(); }, colReset() { delete U.color; delete U.bg; done(); },
+  novAdd() { const d = v('nv_d'); if (!d) return flash('Escribe la descripción');
+    const n = { id: uid(), cid: U.cid, uid: U.rol === 'inq' ? U.id : (v('nv_u') || null), tipo: v('nv_t'), desc: d, fecha: v('nv_f') || day(0), estado: 'Activa', por: U.id, ts: Date.now() }; S.nov.push(n);
+    if (U.rol !== 'adm') S.notifs.push({ id: uid(), cid: U.cid, texto: `${n.tipo}${n.uid ? ' · ' + UL() + ' ' + usr(n.uid).apto : ''}: ${d.slice(0, 70)}`, fecha: new Date().toLocaleString('es'), leida: false }); done(); flash('Novedad publicada'); },
+  ptAdd() { if (!v('pt_u')) return flash('Elige la casa o apartamento'); S.port.push({ id: uid(), cid: U.cid, uid: v('pt_u'), tipo: v('pt_t'), nombre: v('pt_n'), obs: v('pt_o'), estado: 'Pendiente', ts: Date.now(), por: U.id }); done(); flash('Aviso enviado al vecino'); },
+  ptResp(x) { const [id, op] = x.split('|'); S.port.find(q => q.id === id).estado = op === 'ok' ? 'Autorizada' : 'Rechazada'; done(); },
+  ptFin(id) { S.port.find(q => q.id === id).estado = 'Completado'; done(); },
+  gPag(id) { const g = S.gastos.find(x => x.id === id); g.pag = true; g.fpag = day(0); done(); },
+  cjAdd() { const m = +v('cj_m'); if (!v('cj_d') || !m) return flash('Descripción y monto obligatorios'); S.caja.push({ id: uid(), cid: U.cid, tipo: v('cj_t'), desc: v('cj_d'), m, fecha: day(0), ts: Date.now() }); done(); },
+  cjDel(id) { if (confirm('¿Eliminar este movimiento?')) { S.caja = S.caja.filter(x => x.id !== id); done(); } },
+  novFin(id) { S.nov.find(n => n.id === id).estado = 'Finalizada'; done(); },
+  novDel(id) { if (confirm('¿Eliminar esta novedad?')) { S.nov = S.nov.filter(n => n.id !== id); done(); } },
+  horario(id) { usr(id).horario = v('hz' + id); done(); },
+  editT(id) { edT = id; render(); }, cancelT() { edT = null; render(); },
+  saveT(id) { const t = S.turnos.find(x => x.id === id); if (!v('ei' + id) || !v('ef' + id)) return flash('Indica entrada y salida');
+    t.ini = hm(t.ini, v('ei' + id)); t.fin = hm(t.ini, v('ef' + id), t.ini); t.edit = true; edT = null; done(); },
+  cerrarT(id) { const t = S.turnos.find(x => x.id === id); if (!v('cf' + id)) return flash('Indica la hora de salida'); t.fin = hm(t.ini, v('cf' + id), t.ini); t.edit = true; done(); },
+  delT(id) { if (confirm('¿Eliminar este turno?')) { S.turnos = S.turnos.filter(t => t.id !== id); done(); } },
+  addTurno() { if (!v('tw_w') || !v('tw_f') || !v('tw_i') || !v('tw_o')) return flash('Completa trabajador, fecha, entrada y salida');
+    const ini = new Date(v('tw_f') + 'T' + v('tw_i')).getTime(); S.turnos.push({ id: uid(), cid: U.cid, wid: v('tw_w'), ini, fin: hm(ini, v('tw_o'), ini), man: true }); done(); },
+  saveCfg() { const c = cond(U.cid), cf = CF(c), n = (id, d) => v(id) === '' ? d : +v(id);
+    const nc = { jornada: n('cf_j', cf.jornada), extraPct: n('cf_e', cf.extraPct), feriadoPct: n('cf_f', cf.feriadoPct), maxTurno: n('cf_m', cf.maxTurno) };
+    if (Object.values(nc).some(x => isNaN(x) || x < 0) || !nc.jornada || !nc.maxTurno) return flash('Revisa los valores'); c.cfg = nc; done(); flash('Reglas guardadas'); },
   tarifa(id) { usr(id).tarifa = +v('tf' + id) || 0; done(); },
   recPago(id) { const w = usr(id), mk = S.mes || mkey(Date.now()); bajar(`pago-${w.user}-${mk}.png`, pagoImg(w, mk)); },
   addReg() { const t = v('r_t'), h = +v('r_h') || 0, m = +v('r_m') || 0, f = v('r_f');
@@ -295,9 +423,10 @@ const A = {
       return { [L]: u.apto, Nombre: u.nombre, WhatsApp: u.tel, Correo: u.mail, Niveles: u.pisos, Cocheras: u.cocheras, Facturado: +fac.toFixed(2), Pagado: pag, Saldo: +(fac - pag).toFixed(2), Estado: fac - pag <= .005 ? 'Al día' : rs.some(r => stat(r) === 'Mora') ? 'Atrasado' : 'Pendiente' }; });
     const pagos = S.pagos.filter(p => p.cid === c.id).map(p => { const r = S.recibos.find(x => x.id === p.rid), u = usr(p.uid); return { [L]: u.apto, Nombre: u.nombre, Recibo: r.mes, Monto: p.m, Referencia: p.ref, Estado: p.estado }; });
     const recibos = S.recibos.filter(r => r.cid === c.id).map(r => { const u = usr(r.uid); return { [L]: u.apto, Nombre: u.nombre, Mes: r.mes, Dimensión: +r.gen.toFixed(2), Cochera: +r.coc.toFixed(2), Extras: r.ext, Total: +r.total.toFixed(2), Pagado: paid(r), Estado: stat(r), Vence: r.venc, Código: r.code }; });
-    const pers = trabs(c.id).map(w => { const r = resumen(w, mk); return { Nombre: w.nombre, Cargo: w.cargo, Mes: mk, Días: r.dias, 'Horas normales': +r.hn.toFixed(1), 'Horas feriado': r.hf, 'Horas extra': r.he, Libres: r.libres, Tarifa: w.tarifa || 0, 'A pagar': +r.pago.toFixed(2) }; });
+    const pers = trabs(c.id).map(w => { const r = resumen(w, mk); return { Nombre: w.nombre, Cargo: w.cargo, Mes: mk, Días: r.dias, 'Horas normales': +r.hn.toFixed(1), 'Horas extra': +r.he.toFixed(1), 'Horas feriado': r.hf, 'Turnos sin cerrar': r.pend, Libres: r.libres, Tarifa: w.tarifa || 0, 'A pagar': +r.pago.toFixed(2) }; });
     const res = S.reservas.filter(r => r.cid === c.id).map(r => { const u = usr(r.uid), ar = S.areas.find(x => x.id === r.aid); return { Área: ar?.nombre, [L]: u.apto, Nombre: u.nombre, Fecha: r.fecha, Desde: r.desde, Hasta: r.hasta, Estado: r.estado }; });
-    const hojas = [['Unidades', rows], ['Pagos', pagos], ['Recibos', recibos], ['Personal', pers], ['Reservas', res]], nom = 'CondoControl-' + c.nombre.replace(/\W+/g, '_');
+    const tur = S.turnos.filter(t => t.cid === c.id && mkey(t.ini) === mk).sort((a, b) => a.ini - b.ini).map(t => ({ Trabajador: usr(t.wid).nombre, Fecha: new Date(t.ini).toLocaleDateString('es'), Entrada: hh(t.ini), Salida: t.fin ? hh(t.fin) : '', Horas: +hrs(t).toFixed(2), Estado: estT(t) }));
+    const hojas = [['Unidades', rows], ['Pagos', pagos], ['Recibos', recibos], ['Personal', pers], ['Hoja de trabajo', tur], ['Reservas', res]], nom = 'CondoControl-' + c.nombre.replace(/\W+/g, '_');
     if (window.XLSX) {
       const wb = XLSX.utils.book_new(); hojas.forEach(([n, d]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(d.length ? d : [{ Aviso: 'Sin datos' }]), n));
       return bajar(nom + '.xlsx', 'data:application/octet-stream;base64,' + XLSX.write(wb, { type: 'base64', bookType: 'xlsx' }));
@@ -308,7 +437,7 @@ const A = {
   ver(x) { S.modal = x; render(); }, close() { S.modal = null; render(); }, print() { window.print(); },
   turno() { const now = Date.now();
     if (!U.activo) { U.activo = true; U.inicio = hh(now); S.turnos.push({ id: uid(), cid: U.cid, wid: U.id, ini: now, fin: 0 }); }
-    else { U.activo = false; U.inicio = ''; const t = S.turnos.find(x => x.wid === U.id && !x.fin); if (t) t.fin = now; }
+    else { U.activo = false; U.inicio = ''; const t = openT(U); if (t) t.fin = now; }
     done(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) A[b.dataset.a](b.dataset.x); });
