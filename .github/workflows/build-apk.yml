@@ -52,10 +52,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          mkdir -p www/js
-          cp index.html www/index.html
-          cp app.js data.js sync.js firebase-config.js www/js/
+          mkdir -p www/js www/vecinos/js www/personal/js
+          for d in www www/vecinos www/personal; do
+            cp index.html $d/index.html
+            cp app.js data.js sync.js firebase-config.js $d/js/
+          done
           echo "export const MODE='web';" > www/js/mode.js
+          echo "export const MODE='tenant';" > www/vecinos/js/mode.js
+          echo "export const MODE='staff';" > www/personal/js/mode.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
