@@ -1,6 +1,7 @@
 import { seed, PLANES, day } from './data.js';
 import { MODE } from './mode.js';
 import { ONLINE, push, startSync, findUser, initCloud } from './sync.js';
+import { WEB } from './firebase-config.js';
 const PERM = { staff: ['adm', 'trab'], tenant: ['inq'], master: ['super'], web: ['super', 'adm'], all: ['super', 'adm', 'inq', 'trab'] };
 const WRONG = { staff: 'Esta es la app del administrador y el personal. Los vecinos usan CondoControl Vecinos.', tenant: 'Esta es la app de vecinos. El administrador y el personal usan CondoControl Admin.', master: 'Esta app es solo para el administrador general.', web: 'El portal web es para administradores.', all: '' };
 const TITLES = { staff: 'CondoControl Admin', tenant: 'CondoControl Vecinos', master: 'CondoControl Master', web: 'CondoControl Web', all: 'CondoControl' };
@@ -46,7 +47,7 @@ const hrs = t => ['Sin cierre', 'Revisar'].includes(estT(t)) ? 0 : ((t.fin || Da
 function normaliza() { S.users.filter(u => u.rol === 'trab' && u.activo).forEach(u => { const o = openT(u); if (!o || estT(o) === 'Sin cierre') { u.activo = false; u.inicio = ''; } }); }
 const bdg = k => { const n = k === 'est' ? nun() : k === 'nov' ? S.nov.filter(x => x.cid === U.cid && x.estado === 'Activa').length : k === 'port' ? S.port.filter(x => (U.rol === 'inq' ? x.uid === U.id : x.cid === U.cid) && x.estado === 'Pendiente').length : 0; return n ? `<b class="bdg">${n}</b>` : ''; };
 const hm = (base, tm, after) => { const d = new Date(base), [h, m] = tm.split(':'); d.setHours(+h, +m, 0, 0); if (after && d.getTime() <= after) d.setDate(d.getDate() + 1); return d.getTime(); };
-let edT = null;
+let edT = null, acc = null;
 const hh = t => new Date(t).toTimeString().slice(0, 5);
 const TIPOS = ['Día libre', 'Feriado trabajado', 'Horas extra', 'Bono', 'Descuento'];
 function resumen(w, mk) {
@@ -137,7 +138,7 @@ function theme() {
 const sw = (a, cs) => cs.map(c => `<button data-a="${a}" data-x="${c}" class="w-10 h-10 rounded-full border-2 border-white shadow" style="background:${c}"></button>`).join('');
 const perfil = () => card(h2(' Mis colores') + `<div class="text-xs text-gray-500 mb-1">Color principal (cabecera y botones)</div><div class="flex gap-2 flex-wrap items-center mb-4">${sw('col', ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#111827'])}<input id="pc" type="color" value="${U.color || '#4f46e5'}" class="w-10 h-10 rounded-full"></div>`
   + `<div class="text-xs text-gray-500 mb-1">Color de fondo</div><div class="flex gap-2 flex-wrap items-center mb-4">${sw('bgc', ['#f3f4f6', '#fff7ed', '#ecfdf5', '#eff6ff', '#fdf2f8', '#fefce8'])}<input id="pb" type="color" value="${U.bg || '#f3f4f6'}" class="w-10 h-10 rounded-full"></div>` + btn('colReset', 'Restablecer colores', '', 'bg-gray-600'))
-  + card(`<div class="text-sm"> ${esc(U.nombre)} · usuario ${esc(U.user)}</div>`);
+  + card(`<div class="text-sm"> ${esc(U.nombre)} · usuario ${esc(U.user)}</div>`) + card(h2('Cambiar mi clave') + inp('np', 'Nueva clave (mínimo 4 caracteres)', 'password') + btn('cambiarClave', 'Guardar clave'));
 ['super', 'adm', 'inq', 'trab'].forEach(r => V[r].perfil = perfil);
 const nun = () => U && U.rol === 'adm' ? S.notifs.filter(n => n.cid === U.cid && !n.leida).length : 0;
 let visto = null, pend = false;
@@ -151,7 +152,7 @@ function hookNuevos() { if (!U) return;
   m.filter(x => !visto.has(x[0])).forEach(([id, t]) => { visto.add(id); flash(t); avisoLocal('CondoControl', t); }); }
 const onRemote = () => { hookNuevos(); if (!U) return; const f = document.activeElement; if (f && /INPUT|TEXTAREA|SELECT/.test(f.tagName)) { pend = true; return; } render(); };
 document.addEventListener('focusout', () => { if (pend) setTimeout(() => { if (pend) { pend = false; render(); } }, 400); });
-if (ONLINE) initCloud(seed).catch(() => flash('Sin conexión con la nube'));
+const cloudReady = ONLINE ? initCloud(seed).catch(() => flash('Sin conexión con la nube')) : null;
 V.adm.est = () => { const c = cond(U.cid), nt = S.notifs.filter(n => n.cid === c.id && !n.leida);
   const st = u => { const rs = S.recibos.filter(r => r.uid === u.id), pend = S.pagos.some(p => p.uid === u.id && p.estado === 'Pendiente'),
       deuda = sum(rs.map(r => ({ m: Math.max(0, r.total - paid(r)) })));
@@ -182,7 +183,7 @@ V.adm.apt = () => { const c = cond(U.cid);
   return card(`<div class="text-sm">Plan <b>${c.plan}</b>: ${apts(c.id).length}/${c.limite} unidades</div>`)
   + apts(c.id).map(u => card(`<b>${UL()} ${esc(u.apto)}</b> · ${esc(u.nombre)}<div class="text-xs text-gray-500">${u.pisos} piso(s) · ${u.cocheras} cochera(s) · ${esc(u.tel)} · ${esc(u.mail)} · usuario ${esc(u.user)}</div>
     ${u.extras.map(x => `<div class="text-xs">+ ${esc(x.d)}: ${$$(x.m, c.moneda)}</div>`).join('')}
-    <div class="flex gap-1 mt-2"><input id="x_d${u.id}" placeholder="Cargo extra" class="border rounded p-1 text-xs flex-1"><input id="x_m${u.id}" type="number" placeholder="Monto" class="border rounded p-1 text-xs w-20">${btn('addExtra', '+', u.id)}</div>`)).join('')
+    <div class="flex gap-1 mt-2"><input id="x_d${u.id}" placeholder="Cargo extra" class="border rounded p-1 text-xs flex-1"><input id="x_m${u.id}" type="number" placeholder="Monto" class="border rounded p-1 text-xs w-20">${btn('addExtra', '+', u.id)}</div><div class="mt-2">${accesoBtn(u, c)}</div>`)).join('')
   + card(h2('Nueva unidad (apartamento o casa)') + inp('a_u', 'Usuario') + inp('a_p', 'Clave') + inp('a_n', 'Nombre') + inp('a_a', 'N° de apartamento o casa') + inp('a_t', 'WhatsApp (con código país)') + inp('a_m', 'Correo', 'email')
     + sel('a_pi', [[1, '1 nivel/piso'], [2, '2 niveles/pisos'], [3, '3 niveles/pisos']]) + sel('a_co', [[0, 'Sin cochera'], [1, '1 cochera'], [2, '2+ cocheras']]) + btn('addApt', 'Agregar')); };
 
@@ -210,7 +211,7 @@ V.adm.per = () => { const c = cond(U.cid), mk = S.mes || mkey(Date.now()), ws = 
   + ws.map(u => { const r = resumen(u, mk); return card(`<div class="flex justify-between items-start"><div><div class="ttl" style="margin:0">${u.activo ? '<i class="dot ok"></i>' : '<i class="dot off"></i>'}${esc(u.nombre)}</div><div class="text-xs text-gray-500">${esc(u.cargo)} · ${esc(u.horario)} · usuario ${esc(u.user)}</div></div><div class="text-right"><div class="text-xs text-gray-500">A pagar</div><div class="font-bold">${$$(r.pago, c.moneda)}</div></div></div>
     <div class="grid grid-cols-4 gap-1 text-center my-2">${[['Días', r.dias], ['Normal', r.hn.toFixed(1) + ' h'], ['Extra', r.he.toFixed(1) + ' h'], ['Feriado', r.hf.toFixed(1) + ' h']].map(([a, b]) => `<div class="bg-gray-50 rounded-lg py-1"><div class="text-xs text-gray-500">${a}</div><div class="text-sm font-semibold">${b}</div></div>`).join('')}</div>
     ${r.pend ? `<div class="text-xs text-red-600 mb-2">${r.pend} turno(s) sin cerrar o por revisar. Corrígelos en Horarios.</div>` : ''}
-    <div class="flex gap-2 items-center"><input id="tf${u.id}" type="number" step="any" placeholder="Tarifa/h: ${u.tarifa || 0}" class="field" style="width:130px;margin:0">${btn('tarifa', 'Guardar', u.id, 'bg-gray-700')}<div class="flex-1"></div>${btn('recPago', ic('file', 16) + ' Recibo', u.id)}</div>
+    <div class="flex gap-2 items-center"><input id="tf${u.id}" type="number" step="any" placeholder="Tarifa/h: ${u.tarifa || 0}" class="field" style="width:130px;margin:0">${btn('tarifa', 'Guardar', u.id, 'bg-gray-700')}<div class="flex-1"></div>${btn('recPago', ic('file', 16) + ' Recibo', u.id)}</div><div class="mt-2">${accesoBtn(u, c)}</div>
     ${S.regs.filter(g => g.wid === u.id && g.fecha.slice(0, 7) === mk).map(g => `<div class="text-xs flex justify-between items-center mt-2"><span>${g.fecha} · ${g.tipo}${g.horas ? ' ' + g.horas + ' h' : ''}${g.monto ? ' ' + $$(g.monto) : ''}${g.nota ? ' · ' + esc(g.nota) : ''}</span>${btn('delReg', ic('x', 14), g.id, 'bg-red-600')}</div>`).join('')}`); }).join('')
   + card(h2('Reglas de pago') + '<div class="text-xs text-gray-500 mb-2">Ajústalas según la ley y las costumbres de tu país. Las horas que pasen de la jornada se pagan como extra automáticamente.</div>'
     + numF('cf_j', 'Jornada normal (horas por día)', cf.jornada) + numF('cf_e', 'Recargo por hora extra (%)', cf.extraPct) + numF('cf_f', 'Recargo por feriado trabajado (%)', cf.feriadoPct) + numF('cf_m', 'Máximo de horas por turno (para detectar olvidos)', cf.maxTurno) + btn('saveCfg', 'Guardar reglas'))
@@ -235,6 +236,12 @@ V.adm.areas = () => areasBase() + card(h2('Nueva área común') + inp('ar_n', 'N
 V.inq.areas = () => { const as = S.areas.filter(a => a.cid === U.cid);
   return areasBase() + (as.length ? card(h2('Reservar') + sel('rs_a', as.map(a => [a.id, a.nombre])) + inp('rs_f', 'Fecha', 'date') + inp('rs_d', 'Desde', 'time') + inp('rs_h', 'Hasta', 'time') + btn('reservar', 'Solicitar reserva')) : '')
     + h2('Mis reservas') + (S.reservas.filter(r => r.uid === U.id).map(r => resCard(r, false)).join('') || card('Aún no tienes reservas')); };
+const baseWeb = () => { let w = WEB || ''; if (!w && /^https?:/.test(location.protocol) && !/localhost|127\.0\.0\.1/.test(location.hostname)) w = location.origin + location.pathname.replace(/(vecinos\/|personal\/)?(index\.html)?$/, ''); return w ? w.replace(/\/?$/, '/') : ''; };
+const accesoMsg = (u, c) => { const w = baseWeb(), ruta = u.rol === 'inq' ? 'vecinos/' : 'personal/';
+  return `Hola ${u.nombre.split(' ')[0]}, ya tienes acceso a ${c.nombre} en CondoControl.\n\nEntra sin instalar nada:\n${w ? w + ruta + '?u=' + encodeURIComponent(u.user) : '(tu administrador te enviará el enlace)'}\n\nUsuario: ${u.user}\nClave: ${u.pass}\n\nPuedes cambiar tu clave en la pestaña Perfil.`; };
+const accesoBtn = (u, c) => `<a target="_blank" href="https://wa.me/${(u.tel || '').replace(/\D/g, '')}?text=${encodeURIComponent(accesoMsg(u, c))}" class="btn btn-main" style="text-decoration:none">${ic('message', 16)} Enviar acceso por WhatsApp</a>`;
+const accModal = () => { const u = acc && usr(acc); if (!u) return ''; const c = cond(u.cid);
+  return `<div class="fixed inset-0 bg-black/60 z-40 flex items-center p-4"><div class="card w-full" style="margin:0"><div class="ttl">Acceso creado</div><div class="text-sm mb-3">${esc(u.nombre)} ya puede entrar con el usuario <b>${esc(u.user)}</b>. Envíale el enlace para que entre sin instalar la app.</div><div class="flex gap-2 flex-wrap">${accesoBtn(u, c)}${btn('accOk', 'Listo', '', 'bg-gray-700')}</div></div></div>`; };
 const bal = cid => {
   const cob = sm(S.pagos.filter(p => p.cid === cid && p.estado === 'Aprobado'), p => p.m), cj = S.caja.filter(x => x.cid === cid);
   const ing = sm(cj.filter(x => x.tipo === 'Ingreso'), x => x.m), egr = sm(cj.filter(x => x.tipo === 'Egreso'), x => x.m);
@@ -324,18 +331,19 @@ function modal() {
 function render() {
   theme(); normaliza();
   const app = $('#app');
-  if (!U) { app.innerHTML = loginView(); return; }
+  if (!U) { app.innerHTML = loginView(); const q = new URLSearchParams(typeof location !== 'undefined' ? location.search || '' : '').get('u'); if (q && $('#l_u')) $('#l_u').value = q; return; }
   const c = U.cid ? cond(U.cid) : null;
   if (c && c.estado === 'Suspendido') { app.innerHTML = `<div class="p-6 text-center mt-20"><div class="inline-flex w-16 h-16 rounded-2xl bg-red-100 text-red-600 items-center justify-center">${ic('lock', 32)}</div><h2 class="font-bold text-xl mt-3">Suscripción vencida</h2><p class="text-sm text-gray-600 my-3">El acceso a ${esc(c.nombre)} está suspendido. Contacta al administrador para renovar el servicio.</p>${btn('logout', 'Salir')}</div>`; return; }
   const tabs = TABS[U.rol].filter(t => t[0] !== 'port' || U.rol === 'inq' || U.cargo === 'Vigilante'); if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
   app.innerHTML = `<div class="hdr flex justify-between items-center"><div class="flex items-center gap-3"><div class="logo">${ic('building', 22)}</div><div><div class="font-semibold leading-tight">${c ? esc(c.nombre) : 'CondoControl'}</div><div class="text-xs opacity-80">${esc(U.nombre)} · ${ROLES[U.rol]}</div></div></div>${btn('logout', ic('logout', 16) + ' Salir', '', 'bg-black/25')}</div>
   <main class="p-3 pb-28">${V[U.rol][tab]()}</main>
-  <nav class="nav">${tabs.map(t => `<button data-a="tab" data-x="${t[0]}" class="nb ${t[0] === tab ? 'on' : ''}">${ic(t[2], 22)}<em>${t[1]}</em>${bdg(t[0])}</button>`).join('')}</nav>${S.modal ? modal() : ''}`;
+  <nav class="nav">${tabs.map(t => `<button data-a="tab" data-x="${t[0]}" class="nb ${t[0] === tab ? 'on' : ''}">${ic(t[2], 22)}<em>${t[1]}</em>${bdg(t[0])}</button>`).join('')}</nav>${S.modal ? modal() : ''}${accModal()}`;
 }
 const done = () => { save(); render(); };
 
 const A = {
   async login() { const nm = v('l_u'), pw = v('l_p'); if (!nm || !pw) return flash('Escribe usuario y clave');
+    if (ONLINE) await cloudReady;
     let u = ONLINE ? (await findUser(nm).catch(() => null))?.find(x => x.pass === pw) : S.users.find(x => x.user === nm && x.pass === pw);
     if (!u) return flash('Usuario o clave incorrectos'); if (!PERM[MODE].includes(u.rol)) return flash(WRONG[MODE]);
     if (ONLINE) { await startSync(S, u.rol === 'super' ? null : u.cid, onRemote); u = S.users.find(x => x.id === u.id) || u; }
@@ -350,10 +358,10 @@ const A = {
   addApt() { const c = cond(U.cid);
     if (apts(c.id).length >= c.limite) return flash(`Límite del plan ${c.plan}: ${c.limite} unidades`);
     if (!v('a_u') || !v('a_p') || !v('a_n') || !v('a_a')) return flash('Completa usuario, clave, nombre y apto');
-    S.users.push({ id: uid(), rol: 'inq', cid: c.id, user: v('a_u'), pass: v('a_p'), nombre: v('a_n'), apto: v('a_a'), tel: v('a_t'), mail: v('a_m'), pisos: +v('a_pi'), cocheras: +v('a_co'), extras: [] }); done(); },
+    const nid = uid(); acc = nid; S.users.push({ id: nid, rol: 'inq', cid: c.id, user: v('a_u'), pass: v('a_p'), nombre: v('a_n'), apto: v('a_a'), tel: v('a_t'), mail: v('a_m'), pisos: +v('a_pi'), cocheras: +v('a_co'), extras: [] }); done(); },
   addExtra(id) { const m = +v('x_m' + id); if (!v('x_d' + id) || !m) return flash('Describe el cargo y el monto'); usr(id).extras.push({ d: v('x_d' + id), m }); done(); },
   addWorker() { if (!v('w_u') || !v('w_p') || !v('w_n')) return flash('Completa usuario, clave y nombre');
-    S.users.push({ id: uid(), rol: 'trab', cid: U.cid, user: v('w_u'), pass: v('w_p'), nombre: v('w_n'), cargo: v('w_c'), horario: v('w_h'), tarifa: +v('w_t') || 0, activo: false, inicio: '' }); done(); },
+    const nid = uid(); acc = nid; S.users.push({ id: nid, rol: 'trab', cid: U.cid, user: v('w_u'), pass: v('w_p'), nombre: v('w_n'), cargo: v('w_c'), horario: v('w_h'), tarifa: +v('w_t') || 0, activo: false, inicio: '' }); done(); },
   addGasto() { const m = +v('g_m'); if (!v('g_d') || !m) return flash('Descripción y monto obligatorios'); S.gastos.push({ id: uid(), cid: U.cid, cat: v('g_k') || 'Otros', tipo: v('g_t'), desc: v('g_d'), ref: v('g_r'), pag: v('g_p') === '1', m }); done(); },
   delG(id) { S.gastos = S.gastos.filter(g => g.id !== id); done(); },
   gastoTrab() { const mk = S.mes || mkey(Date.now()), t = sm(trabs(U.cid), w => resumen(w, mk).pago); if (!(t > 0)) return flash('No hay pagos de personal en ese mes');
@@ -433,6 +441,8 @@ const A = {
     }
     const csv = '\ufeff' + [Object.keys(rows[0] || {}).join(';'), ...rows.map(o => Object.values(o).join(';'))].join('\n');
     bajar(nom + '.csv', 'data:text/csv;base64,' + btoa(unescape(encodeURIComponent(csv)))); },
+  accOk() { acc = null; render(); },
+  cambiarClave() { const n = v('np'); if (n.length < 4) return flash('Mínimo 4 caracteres'); U.pass = n; done(); flash('Clave actualizada'); },
   leer() { S.notifs.filter(n => n.cid === U.cid).forEach(n => n.leida = true); done(); },
   ver(x) { S.modal = x; render(); }, close() { S.modal = null; render(); }, print() { window.print(); },
   turno() { const now = Date.now();

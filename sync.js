@@ -19,12 +19,13 @@ function rows(S) {
 }
 export function push(S) {
   if (!db) return;
-  const now = rows(S);
+  const now = rows(S), ps = [];
   now.forEach(([c, r], k) => {
     const j = JSON.stringify(r);
-    if (last.get(k) !== j) { last.set(k, j); fs.setDoc(fs.doc(db, 'rec', k), { col: c, id: String(r.id), cid: cidOf(c, r), u: r.user || '', j }).catch(console.error); }
+    if (last.get(k) !== j) { last.set(k, j); ps.push(fs.setDoc(fs.doc(db, 'rec', k), { col: c, id: String(r.id), cid: cidOf(c, r), u: r.user || '', j }).catch(console.error)); }
   });
   [...last.keys()].forEach(k => { if (!now.has(k)) { last.delete(k); fs.deleteDoc(fs.doc(db, 'rec', k)).catch(console.error); } });
+  return Promise.all(ps);
 }
 function apply(S, d, removed) {
   const c = d.col, rec = JSON.parse(d.j);
@@ -57,5 +58,5 @@ export async function findUser(name) {
 export async function initCloud(seedFn) {
   await connect();
   const s = await fs.getDocs(fs.query(fs.collection(db, 'rec'), fs.where('col', '==', 'users'), fs.limit(1)));
-  if (s.empty) { push(seedFn()); last.clear(); }
+  if (s.empty) { await Promise.race([push(seedFn()), new Promise(r => setTimeout(r, 8000))]); last.clear(); }
 }
