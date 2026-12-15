@@ -52,14 +52,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          mkdir -p www/js www/vecinos/js www/personal/js
-          for d in www www/vecinos www/personal; do
-            cp index.html $d/index.html
-            cp app.js data.js sync.js firebase-config.js $d/js/
+          mkdir -p www
+          cp landing.html www/index.html
+          for pair in admin:staff personal:staff vecinos:tenant master:master; do
+            d=${pair%%:*}; m=${pair##*:}
+            mkdir -p www/$d/js
+            cp index.html www/$d/index.html
+            cp app.js data.js sync.js firebase-config.js www/$d/js/
+            echo "export const MODE='$m';" > www/$d/js/mode.js
           done
-          echo "export const MODE='web';" > www/js/mode.js
-          echo "export const MODE='tenant';" > www/vecinos/js/mode.js
-          echo "export const MODE='staff';" > www/personal/js/mode.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
