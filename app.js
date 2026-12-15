@@ -5,11 +5,11 @@ import { WEB } from './firebase-config.js';
 const PERM = { staff: ['adm', 'trab'], tenant: ['inq'], master: ['super'], web: ['super', 'adm'], all: ['super', 'adm', 'inq', 'trab'] };
 const WRONG = { staff: 'Esta es la app del administrador y el personal. Los vecinos usan CondoControl Vecinos.', tenant: 'Esta es la app de vecinos. El administrador y el personal usan CondoControl Admin.', master: 'Esta app es solo para el administrador general.', web: 'El portal web es para administradores.', all: '' };
 const TITLES = { staff: 'CondoControl Admin', tenant: 'CondoControl Vecinos', master: 'CondoControl Master', web: 'CondoControl Web', all: 'CondoControl' };
-if (MODE === 'web') { document.documentElement.style.setProperty('--w', '900px'); document.body.style.maxWidth = '900px'; }
+if (!window.Capacitor?.isNativePlatform?.() && ['web', 'staff', 'master'].includes(MODE)) { document.documentElement.style.setProperty('--w', '900px'); document.body.style.maxWidth = '900px'; }
 const vacio = () => ({ condos: [], users: [], gastos: [], recibos: [], pagos: [], msgs: [], avisos: [], cierre: {}, notifs: [], areas: [], reservas: [], turnos: [], regs: [], nov: [], port: [], caja: [], nomina: [] });
 const K = 'condocontrol_v1';
 let S = ONLINE ? vacio() : (JSON.parse(localStorage.getItem(K) || 'null') || seed());
-S.notifs = S.notifs || [];
+S.notifs = S.notifs || []; S.modal = null;
 ['areas', 'reservas', 'turnos', 'regs', 'nov', 'port', 'caja', 'nomina'].forEach(k => S[k] = S[k] || []);
 let U = null, tab = '';
 const save = () => { if (ONLINE) return push(S); try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) { flash('Memoria llena: no se pudo guardar'); } };
@@ -33,7 +33,7 @@ const IC = {
   clipboard: 'M9 3h6v3H9zM7 5H5v16h14V5h-2M9 12h6M9 16h6', file: 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6', card: 'M2 5h20v14H2zM2 10h20M6 15h4',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2', building: 'M5 21V3h9v18M14 9h5v12M2 21h20M9 7h1M9 11h1M9 15h1', clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
   activity: 'M22 12h-4l-3 9L9 3l-3 9H2', download: 'M12 3v12M7 10l5 5 5-5M4 21h16', logout: 'M9 21H5V3h4M16 17l5-5-5-5M21 12H9', lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
-  edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', x: 'M18 6L6 18M6 6l12 12', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10 21h4', door: 'M6 21V3h12v18M3 21h18M14 12h.01', coins: 'M12 8c4 0 7-1.3 7-3s-3-3-7-3-7 1.3-7 3 3 3 7 3zM5 5v6c0 1.7 3 3 7 3s7-1.3 7-3V5M5 11v6c0 1.7 3 3 7 3s7-1.3 7-3v-6'
+  edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', x: 'M18 6L6 18M6 6l12 12', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10 21h4', door: 'M6 21V3h12v18M3 21h18M14 12h.01', coins: 'M12 8c4 0 7-1.3 7-3s-3-3-7-3-7 1.3-7 3 3 3 7 3zM5 5v6c0 1.7 3 3 7 3s7-1.3 7-3V5M5 11v6c0 1.7 3 3 7 3s7-1.3 7-3v-6', menu: 'M3 6h18M3 12h18M3 18h18'
 };
 const ic = (n, z = 22) => `<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${IC[n]}"/></svg>`;
 const ROLES = { super: 'Super-Administrador', adm: 'Administrador', inq: 'Propietario / Inquilino', trab: 'Personal' };
@@ -47,7 +47,7 @@ const hrs = t => ['Sin cierre', 'Revisar'].includes(estT(t)) ? 0 : ((t.fin || Da
 function normaliza() { S.users.filter(u => u.rol === 'trab' && u.activo).forEach(u => { const o = openT(u); if (!o || estT(o) === 'Sin cierre') { u.activo = false; u.inicio = ''; } }); }
 const bdg = k => { const n = k === 'est' ? nun() : k === 'nov' ? S.nov.filter(x => x.cid === U.cid && x.estado === 'Activa').length : k === 'port' ? S.port.filter(x => (U.rol === 'inq' ? x.uid === U.id : x.cid === U.cid) && x.estado === 'Pendiente' && !(U.rol === 'inq' && x.visto)).length : k === 'bz' && U.rol === 'adm' ? S.msgs.filter(m => m.cid === U.cid && (!m.para || m.para === 'adm') && !m.resp).length : k === 'msg' ? S.msgs.filter(m => m.para === U.id && !m.resp).length : 0; return n ? `<b class="bdg">${n}</b>` : ''; };
 const hm = (base, tm, after) => { const d = new Date(base), [h, m] = tm.split(':'); d.setHours(+h, +m, 0, 0); if (after && d.getTime() <= after) d.setDate(d.getDate() + 1); return d.getTime(); };
-let edT = null, acc = null, edA = null;
+let edT = null, acc = null, edA = null, edW = null, menu = false;
 const hh = t => new Date(t).toTimeString().slice(0, 5);
 const TIPOS = ['Día libre', 'Feriado trabajado', 'Horas extra', 'Bono', 'Descuento'];
 function resumen(w, mk) {
@@ -71,6 +71,7 @@ async function sendEmail(u, r) {
   if (EMAILJS.on && window.emailjs) return emailjs.send(EMAILJS.service, EMAILJS.template, { to_email: u.mail, to_name: u.nombre, total: r.total, code: r.code }, EMAILJS.key);
   return 'simulado';
 }
+const cargaLogo = f => { const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 320 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); cond(U.cid).logo = cv.toDataURL('image/png'); done(); flash('Logo guardado'); }; im.src = fr.result; }; fr.readAsDataURL(f); };
 async function bajar(nombre, dataUrl) {
   const b64 = dataUrl.split(',')[1], P = window.Capacitor?.Plugins;
   if (P?.Filesystem && P?.Share) {
@@ -79,27 +80,33 @@ async function bajar(nombre, dataUrl) {
   }
   const a = document.createElement('a'); a.href = dataUrl; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
 }
-function imgFilas(titulo, filas, pie) {
-  const cv = document.createElement('canvas'); cv.width = 800; cv.height = 200 + filas.length * 52 + 90;
-  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 800, cv.height); g.fillStyle = '#4f46e5'; g.fillRect(0, 0, 800, 110);
-  g.fillStyle = '#fff'; g.font = 'bold 36px sans-serif'; g.fillText(titulo, 40, 68); let y = 170; g.fillStyle = '#111';
+const encC = c => ({ nombre: c.nombre, logo: c.logo, datos: [c.dir, c.idf ? 'ID fiscal: ' + c.idf : '', [c.tel && 'Tel. ' + c.tel, c.mail].filter(Boolean).join(' · ')] });
+async function imgFilas(titulo, filas, pie, enc = {}) {
+  const logo = enc.logo ? await new Promise(res => { if (typeof Image === 'undefined') return res(null); const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = enc.logo; }) : null;
+  const datos = (enc.datos || []).filter(Boolean), top = 170 + datos.length * 32;
+  const cv = document.createElement('canvas'); cv.width = 800; cv.height = top + filas.length * 52 + 140;
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 800, cv.height); g.fillStyle = '#4f46e5'; g.fillRect(0, 0, 800, 130);
+  let x = 40;
+  if (logo) { g.fillStyle = '#fff'; g.fillRect(30, 20, 90, 90); const k = Math.min(80 / logo.width, 80 / logo.height); g.drawImage(logo, 35 + (80 - logo.width * k) / 2, 25 + (80 - logo.height * k) / 2, logo.width * k, logo.height * k); x = 145; }
+  g.fillStyle = '#fff'; g.font = '22px sans-serif'; g.fillText(titulo, x, 50); g.font = 'bold 34px sans-serif'; g.fillText(enc.nombre || '', x, 96);
+  let y = 172; g.fillStyle = '#6b7280'; g.font = '22px sans-serif'; datos.forEach(d => { g.fillText(d, 40, y); y += 32; }); y += 28; g.fillStyle = '#111';
   filas.forEach(f => { if (f) { g.font = (f[2] ? 'bold ' : '') + '28px sans-serif'; g.textAlign = 'left'; g.fillText(f[0], 40, y); g.textAlign = 'right'; g.fillText(String(f[1]), 760, y); } y += f ? 52 : 24; });
-  g.textAlign = 'left'; g.font = '24px sans-serif'; g.fillStyle = '#555'; g.fillText(pie, 40, y + 20);
+  g.textAlign = 'left'; g.font = '22px sans-serif'; g.fillStyle = '#555'; g.fillText(pie, 40, y + 20);
   return cv.toDataURL('image/png');
 }
 const lineas = r => { if (!r.det) return [['Cuota por dimensión', r.gen], ['Cuota de cochera', r.coc], ['Cargos extra', r.ext]];
   const g = {}; r.det.forEach(x => { const k = x.c === 'Cargo extra' ? 'Cargo extra: ' + x.d : x.c; g[k] = (g[k] || 0) + x.m; }); return Object.entries(g); };
-function reciboImg(r) {
+async function reciboImg(r) {
   const u = usr(r.uid), c = cond(r.cid);
-  return imgFilas('RECIBO DE CONDOMINIO', [['Propiedad', c.nombre], [c.tipo === 'Conjunto' ? 'Casa' : 'Apartamento', u.apto], ['Propietario', u.nombre], ['Período', r.mes], ['Vence', r.venc], null,
-    ...lineas(r).map(([a, b]) => [a, $$(b, c.moneda)]), ['TOTAL', $$(r.total, c.moneda), 1], ['Pagado', $$(paid(r), c.moneda)], ['Pendiente', $$(Math.max(0, r.total - paid(r)), c.moneda)], ['Estado', stat(r)], ...medImg(r, c)], 'Código de validación: ' + r.code);
+  return imgFilas('RECIBO DE CONDOMINIO', [['Propiedad', c.nombre], [c.tipo === 'Conjunto' ? 'Casa' : 'Apartamento', u.apto], ['Propietario', u.nombre], ['Período', r.mes], ...(r.emi ? [['Emitido', r.emi]] : []), ['Vence', r.venc], null,
+    ...lineas(r).map(([a, b]) => [a, $$(b, c.moneda)]), ['TOTAL', $$(r.total, c.moneda), 1], ['Pagado', $$(paid(r), c.moneda)], ['Pendiente', $$(Math.max(0, r.total - paid(r)), c.moneda)], ['Estado', stat(r)], ...medImg(r, c)], 'Código de validación: ' + r.code + (c.pie ? ' · ' + c.pie : ''), encC(c));
 }
-function pagoImg(w, mk) {
+async function pagoImg(w, mk) {
   const c = cond(w.cid), cf = CF(c), r = resumen(w, mk), m = x => $$(x, c.moneda), M = modo(w);
   const bl = M === 'hora' ? `Horas normales (${r.hn.toFixed(1)} h)` : M === 'dia' ? `Días trabajados (${r.dias})` : M === 'semanal' ? `Semanas trabajadas (${r.sem})` : 'Sueldo mensual';
   return imgFilas('RECIBO DE PAGO', [['Trabajador', w.nombre], ['Cargo', w.cargo], ['Período', mesLabel(mk)], ['Días trabajados', r.dias], null,
     [bl, m(r.base)], [`Horas extra +${cf.extraPct}% (${r.he.toFixed(1)} h)`, m(r.he * r.hora * r.em)], [`Feriado +${cf.feriadoPct}% (${r.hf.toFixed(1)} h)`, m(r.hf * r.hora * r.fm)], ['Bonos', m(r.bonos)], ['Descuentos', '-' + m(r.desc)], null,
-    ['TOTAL A PAGAR', m(r.pago), 1]], `${MODOS.find(x => x[0] === M)[1]}: ${m(monto(w))} · Jornada ${cf.jornada} h/día · Días libres: ${r.libres} · ${c.nombre}`);
+    ['TOTAL A PAGAR', m(r.pago), 1]], `${MODOS.find(x => x[0] === M)[1]}: ${m(monto(w))} · Jornada ${cf.jornada} h/día · Días libres: ${r.libres}`, encC(c));
 }
 function flash(t) {
   const d = document.createElement('div');
@@ -156,6 +163,13 @@ function hookNuevos() { if (!U) return;
   m.filter(x => !visto.has(x[0])).forEach(([id, t]) => { visto.add(id); flash(t); avisoLocal('CondoControl', t); }); }
 const onRemote = () => { hookNuevos(); if (!U) return; const f = document.activeElement; if (f && /INPUT|TEXTAREA|SELECT/.test(f.tagName)) { pend = true; return; } render(); };
 document.addEventListener('focusout', () => { if (pend) setTimeout(() => { if (pend) { pend = false; render(); } }, 400); });
+const AppP = window.Capacitor?.Plugins?.App;
+const tabsDe = () => TABS[U.rol].filter(t => t[0] !== 'port' || U.rol === 'inq' || U.cargo === 'Vigilante');
+const hayAtras = () => !!U && !!(menu || acc || S.modal || edT || edA || edW || tab !== tabsDe()[0][0]);
+function atras() { if (menu) menu = false; else if (acc) acc = null; else if (S.modal) S.modal = null; else if (edT || edA || edW) { edT = null; edA = null; edW = null; } else tab = tabsDe()[0][0]; render(); }
+let cent = false; const armar = () => { if (!AppP && !cent) { history.pushState({ c: 1 }, '', '#app'); cent = true; } };
+if (AppP?.addListener) AppP.addListener('backButton', () => { if (hayAtras()) atras(); else AppP.exitApp?.(); });
+addEventListener('popstate', () => { cent = false; if (hayAtras()) { atras(); armar(); } });
 const cloudReady = ONLINE ? initCloud(seed).catch(() => flash('Sin conexión con la nube')) : null;
 V.adm.est = () => { const c = cond(U.cid), nt = S.notifs.filter(n => n.cid === c.id && !n.leida);
   const st = u => { const rs = S.recibos.filter(r => r.uid === u.id), pend = S.pagos.some(p => p.uid === u.id && p.estado === 'Pendiente'),
@@ -213,10 +227,10 @@ const mesSel = mk => card(`<div class="text-xs text-gray-500 mb-1">Mes</div><sel
 const numF = (id, l, v0) => `<label class="text-xs text-gray-600">${l}</label><input id="${id}" type="number" step="any" value="${v0}" class="field">`;
 V.adm.per = () => { const c = cond(U.cid), mk = S.mes || mkey(Date.now()), ws = trabs(c.id), cf = CF(c);
   return mesSel(mk) + nominaCard(c, ws, mk)
-  + ws.map(u => { const r = resumen(u, mk); return card(`<div class="flex justify-between items-start"><div><div class="ttl" style="margin:0">${u.activo ? '<i class="dot ok"></i>' : '<i class="dot off"></i>'}${esc(u.nombre)}</div><div class="text-xs text-gray-500">${esc(u.cargo)} · ${esc(u.horario)} · usuario ${esc(u.user)}</div></div><div class="text-right"><div class="text-xs text-gray-500">A pagar</div><div class="font-bold">${$$(r.pago, c.moneda)}</div></div></div>
+  + ws.map(u => { const r = resumen(u, mk); if (edW === u.id) return formW(u, c); return card(`<div class="flex justify-between items-start"><div><div class="ttl" style="margin:0">${u.activo ? '<i class="dot ok"></i>' : '<i class="dot off"></i>'}${esc(u.nombre)}</div><div class="text-xs text-gray-500">${esc(u.cargo)} · ${esc(u.horario)} · usuario ${esc(u.user)}</div></div><div class="text-right"><div class="text-xs text-gray-500">A pagar</div><div class="font-bold">${$$(r.pago, c.moneda)}</div></div></div>
     <div class="grid grid-cols-4 gap-1 text-center my-2">${[['Días', r.dias], ['Normal', r.hn.toFixed(1) + ' h'], ['Extra', r.he.toFixed(1) + ' h'], ['Feriado', r.hf.toFixed(1) + ' h']].map(([a, b]) => `<div class="bg-gray-50 rounded-lg py-1"><div class="text-xs text-gray-500">${a}</div><div class="text-sm font-semibold">${b}</div></div>`).join('')}</div>
     ${r.pend ? `<div class="text-xs text-red-600 mb-2">${r.pend} turno(s) sin cerrar o por revisar. Corrígelos en Horarios.</div>` : ''}
-    <div class="text-xs text-gray-500 mb-1">Modalidad: ${MODOS.find(m => m[0] === modo(u))[1]} · ${$$(monto(u), c.moneda)}</div><div class="flex gap-2 items-center"><select id="pm${u.id}" class="field" style="width:125px;margin:0">${MODOS.map(([k, l]) => `<option value="${k}" ${k === modo(u) ? 'selected' : ''}>${l}</option>`).join('')}</select><input id="pv${u.id}" type="number" step="any" placeholder="Monto" class="field" style="width:100px;margin:0">${btn('paga', 'Guardar', u.id, 'bg-gray-700')}</div><div class="mt-2">${btn('recPago', ic('file', 16) + ' Recibo de pago', u.id)}</div><div class="mt-2">${accesoBtn(u, c)}</div>
+    <div class="text-xs text-gray-500 mb-1">Modalidad: ${MODOS.find(m => m[0] === modo(u))[1]} · ${$$(monto(u), c.moneda)}</div><div class="flex gap-2 items-center"><select id="pm${u.id}" class="field" style="width:125px;margin:0">${MODOS.map(([k, l]) => `<option value="${k}" ${k === modo(u) ? 'selected' : ''}>${l}</option>`).join('')}</select><input id="pv${u.id}" type="number" step="any" placeholder="Monto" class="field" style="width:100px;margin:0">${btn('paga', 'Guardar', u.id, 'bg-gray-700')}</div><div class="flex gap-2 mt-2 flex-wrap">${btn('recPago', ic('file', 16) + ' Recibo de pago', u.id)}${btn('editW', ic('edit', 14) + ' Editar', u.id, 'bg-gray-700')}${btn('quitaSueldo', 'Quitar sueldo', u.id, 'bg-gray-700')}${btn('delW', ic('x', 14), u.id, 'bg-red-600')}</div><div class="mt-2">${accesoBtn(u, c)}</div>
     ${S.regs.filter(g => g.wid === u.id && g.fecha.slice(0, 7) === mk).map(g => `<div class="text-xs flex justify-between items-center mt-2"><span>${g.fecha} · ${g.tipo}${g.horas ? ' ' + g.horas + ' h' : ''}${g.monto ? ' ' + $$(g.monto) : ''}${g.nota ? ' · ' + esc(g.nota) : ''}</span>${btn('delReg', ic('x', 14), g.id, 'bg-red-600')}</div>`).join('')}`); }).join('')
   + card(h2('Reglas de pago') + '<div class="text-xs text-gray-500 mb-2">Ajústalas según la ley y las costumbres de tu país. Las horas que pasen de la jornada se pagan como extra automáticamente.</div>'
     + numF('cf_j', 'Jornada normal (horas por día)', cf.jornada) + numF('cf_e', 'Recargo por hora extra (%)', cf.extraPct) + numF('cf_f', 'Recargo por feriado trabajado (%)', cf.feriadoPct) + numF('cf_m', 'Máximo de horas por turno (para detectar olvidos)', cf.maxTurno) + numF('cf_d', 'Días del mes para convertir un sueldo mensual a valor por hora', cf.diasMes) + numF('cf_s', 'Días de trabajo por semana (sueldo semanal)', cf.diasSemana) + btn('saveCfg', 'Guardar reglas'))
@@ -243,8 +257,8 @@ V.adm.areas = () => areasBase() + card(h2('Nueva área común') + inp('ar_n', 'N
 V.inq.areas = () => { const as = S.areas.filter(a => a.cid === U.cid);
   return areasBase() + (as.length ? card(h2('Reservar') + sel('rs_a', as.map(a => [a.id, a.nombre])) + inp('rs_f', 'Fecha', 'date') + inp('rs_d', 'Desde', 'time') + inp('rs_h', 'Hasta', 'time') + btn('reservar', 'Solicitar reserva')) : '')
     + h2('Mis reservas') + (S.reservas.filter(r => r.uid === U.id).map(r => resCard(r, false)).join('') || card('Aún no tienes reservas')); };
-const baseWeb = () => { let w = WEB || ''; if (!w && /^https?:/.test(location.protocol) && !/localhost|127\.0\.0\.1/.test(location.hostname)) w = location.origin + location.pathname.replace(/(vecinos\/|personal\/)?(index\.html)?$/, ''); return w ? w.replace(/\/?$/, '/') : ''; };
-const accesoMsg = (u, c) => { const w = baseWeb(), ruta = u.rol === 'inq' ? 'vecinos/' : 'personal/';
+const baseWeb = () => { let w = WEB || ''; if (!w && /^https?:/.test(location.protocol) && !/localhost|127\.0\.0\.1/.test(location.hostname)) w = location.origin + location.pathname.replace(/(vecinos\/|personal\/|admin\/|master\/)?(index\.html)?$/, ''); return w ? w.replace(/\/?$/, '/') : ''; };
+const accesoMsg = (u, c) => { const w = baseWeb(), ruta = u.rol === 'inq' ? 'vecinos/' : 'admin/';
   return `Hola ${u.nombre.split(' ')[0]}, ya tienes acceso a ${c.nombre} en CondoControl.\n\nEntra sin instalar nada:\n${w ? w + ruta + '?u=' + encodeURIComponent(u.user) : '(tu administrador te enviará el enlace)'}\n\nUsuario: ${u.user}\nClave: ${u.pass}\n\nPuedes cambiar tu clave en la pestaña Perfil.`; };
 const accesoBtn = (u, c) => `<a target="_blank" href="https://wa.me/${(u.tel || '').replace(/\D/g, '')}?text=${encodeURIComponent(accesoMsg(u, c))}" class="btn btn-main" style="text-decoration:none">${ic('message', 16)} Enviar acceso por WhatsApp</a>`;
 const accModal = () => { const u = acc && usr(acc); if (!u) return ''; const c = cond(u.cid);
@@ -258,6 +272,10 @@ const meses12 = () => Array.from({ length: 12 }, (_, i) => { const d = new Date(
 const filaMes = (cid, m) => { const r = S.recibos.filter(x => x.cid === cid && rmk(x) === m), fac = sm(r, x => x.total), cob = sm(r, paid); return { m, n: r.length, fac, cob, pen: fac - cob, gas: sm(S.gastos.filter(g => g.cid === cid && g.mk === m), g => g.m) }; };
 const medioHtml = m => `<div class="py-2 border-t text-sm"><div class="font-semibold">${esc(m.nombre)} <span class="text-xs text-gray-500">${m.tipo === 'Banco' ? 'Cuenta bancaria' : 'Billetera móvil'}</span></div><div>${m.tipo === 'Banco' ? 'Cuenta' : 'Número'}: <b>${esc(m.dato)}</b> ${btn('copiar', 'Copiar', m.dato, 'bg-gray-700')}</div><div class="text-xs text-gray-500">${esc(m.titular || '')}${m.extra ? ' · ' + esc(m.extra) : ''}</div></div>`;
 const medImg = (r, c) => { const md = (c.medios || []).slice(0, 3); if (!md.length || r.total - paid(r) <= .005) return []; return [null, ['PAGAR A:', '', 1], ...md.flatMap(m => [[m.nombre, m.dato], ['   Titular', m.titular || '-']])]; };
+const formW = (u, c) => { const l = (t, h) => `<label class="text-xs text-gray-600">${t}</label>${h}`;
+  return card(h2('Editar trabajador') + l('Nombre completo', `<input id="ew_n" class="field" value="${esc(u.nombre)}">`) + l('Cargo', `<select id="ew_c" class="field">${['Vigilante', 'Conserje', 'Limpieza', 'Mantenimiento'].map(x => `<option ${x === u.cargo ? 'selected' : ''}>${x}</option>`).join('')}</select>`)
+    + l('Horario', `<input id="ew_h" class="field" value="${esc(u.horario)}">`) + l('Modalidad de pago', `<select id="ew_m" class="field">${MODOS.map(([k, t]) => `<option value="${k}" ${k === modo(u) ? 'selected' : ''}>${t}</option>`).join('')}</select>`)
+    + l('Monto (' + c.moneda + ')', `<input id="ew_v" type="number" step="any" class="field" value="${monto(u)}">`) + `<div class="flex gap-2">${btn('saveW', 'Guardar', u.id)}${btn('cancelW', 'Cancelar', '', 'bg-gray-700')}</div>`); };
 const nominaCard = (c, ws, mk) => { const rows = ws.map(u => ({ u, r: resumen(u, mk), n: S.nomina.find(x => x.wid === u.id && x.mes === mk) })), tot = sm(rows, x => x.r.pago), pg = sm(rows.filter(x => x.n), x => x.n.monto);
   return card(h2('Nómina de ' + mesLabel(mk)) + rows.map(x => `<div class="flex justify-between items-center py-2 border-t"><div><div class="text-sm font-semibold">${esc(x.u.nombre)}</div><div class="text-xs text-gray-500">${MODOS.find(m => m[0] === modo(x.u))[1]} · ${$$(x.r.pago, c.moneda)}</div></div>${x.n ? `<div class="flex items-center gap-2">${badge('Pagado')}${btn('nomDel', ic('x', 14), x.n.id, 'bg-gray-700')}</div>` : btn('nomPag', 'Marcar pagado', x.u.id, 'bg-gray-700')}</div>`).join('')
     + `<div class="flex justify-between border-t pt-2 mt-1 text-sm"><span>Total nómina</span><b>${$$(tot, c.moneda)}</b></div><div class="flex justify-between text-sm"><span>Pagado</span><b>${$$(pg, c.moneda)}</b></div><div class="flex justify-between text-sm"><span>Pendiente</span><b>${$$(tot - pg, c.moneda)}</b></div>`); };
@@ -267,7 +285,11 @@ const ajustes = () => { const c = cond(U.cid), md = c.medios || [];
   return card(h2('Moneda del edificio') + `<select id="mon" class="field">${MON.map(([k, l]) => `<option value="${k}" ${k === c.moneda ? 'selected' : ''}>${l}</option>`).join('')}</select>` + btn('saveMon', 'Guardar moneda') + '<div class="text-xs text-gray-500 mt-2">Cambia la moneda que se muestra en todo el edificio. Los montos ya registrados no se convierten.</div>')
   + card(h2('Datos para recibir pagos') + (md.map(m => `<div class="flex justify-between items-start gap-2"><div class="flex-1">${medioHtml(m)}</div>${btn('delMedio', ic('x', 14), m.id, 'bg-red-600')}</div>`).join('') || '<div class="text-sm text-gray-500 mb-2">Aún no agregas cuentas ni billeteras.</div>')
     + '<div class="text-xs text-gray-500 mt-3 mb-1">Agregar</div>' + sel('md_t', [['Banco', 'Cuenta bancaria'], ['Billetera', 'Billetera móvil (Yape, Plin, PagoMóvil, Nequi, PIX...)']]) + inp('md_n', 'Banco o billetera (ej. Banesco, Yape, PagoMóvil)') + inp('md_d', 'Número de cuenta o teléfono') + inp('md_h', 'Titular') + inp('md_e', 'Cédula, RIF o DNI / tipo de cuenta (opcional)') + btn('addMedio', 'Agregar')); };
-V.adm.perfil = () => ajustes() + perfil();
+const datosLinea = c => { const d = [c.dir, c.idf && 'ID fiscal: ' + c.idf, c.tel && 'Tel. ' + c.tel, c.mail].filter(Boolean); return d.length ? `<div class="text-xs text-gray-500 mb-3">${d.map(esc).join(' · ')}</div>` : ''; };
+const datosEdif = () => { const c = cond(U.cid), f = (id, l, v0) => `<label class="text-xs text-gray-600">${l}</label><input id="${id}" class="field" value="${esc(v0 || '')}">`;
+  return card(h2('Datos del edificio y logo') + `<div class="flex items-center gap-3 mb-3">${c.logo ? `<img src="${c.logo}" style="width:72px;height:72px;object-fit:contain;border:1px solid #e5e7eb;border-radius:12px;padding:4px">` : `<div class="logo" style="background:#f3f4f6;color:#6b7280;width:72px;height:72px">${ic('building', 28)}</div>`}<div class="flex-1"><div class="text-xs text-gray-600 mb-1">Logo (aparece en los recibos)</div><input id="logoF" type="file" accept="image/*" class="text-sm w-full">${c.logo ? `<div class="mt-2">${btn('delLogo', 'Quitar logo', '', 'bg-gray-700')}</div>` : ''}</div></div>`
+    + f('dt_n', 'Nombre del edificio o conjunto', c.nombre) + f('dt_d', 'Dirección', c.dir) + f('dt_i', 'Identificación fiscal (RIF, RUC, NIT, RFC, CNPJ...)', c.idf) + f('dt_t', 'Teléfono de contacto', c.tel) + f('dt_m', 'Correo de contacto', c.mail) + f('dt_j', 'Administrador o junta', c.junta) + f('dt_p', 'Mensaje al pie del recibo (opcional)', c.pie) + btn('saveDatos', 'Guardar datos')); };
+V.adm.perfil = () => datosEdif() + ajustes() + perfil();
 V.adm.hist = () => { const c = cond(U.cid), mk = S.hmes || mkey(Date.now()), ms = meses12(), tb = ms.map(m => filaMes(c.id, m)), rs = S.recibos.filter(r => r.cid === c.id && rmk(r) === mk), gcat = {};
   S.gastos.filter(g => g.cid === c.id && g.mk === mk).forEach(g => gcat[g.cat || 'Otros'] = (gcat[g.cat || 'Otros'] || 0) + g.m);
   return card(h2('Estado del último año') + '<div class="grid grid-cols-4 gap-1 text-xs text-gray-500 mb-1"><span>Mes</span><span class="text-right">Facturado</span><span class="text-right">Cobrado</span><span class="text-right">Gastos</span></div>'
@@ -362,18 +384,22 @@ function modal() {
   const r = S.recibos.find(x => x.code === S.modal); if (!r) return '';
   const u = usr(r.uid), c = cond(r.cid), pg = paid(r), pen = Math.max(0, r.total - pg), md = c.medios || [];
   return `<div class="fixed inset-0 bg-black/60 z-40 flex items-center p-3"><div class="bg-white rounded-2xl w-full overflow-hidden" style="max-height:92vh;overflow-y:auto;color:#1f2937">
-    <div style="background:var(--c);color:var(--on);padding:16px"><div class="text-xs opacity-80">RECIBO DE CONDOMINIO</div><div class="text-lg font-bold">${esc(c.nombre)}</div><div class="text-xs opacity-80">N.º ${r.code}</div></div>
-    <div class="p-4 text-sm">
-      <div class="grid grid-cols-2 gap-2 mb-3">${[[c.tipo === 'Conjunto' ? 'Casa' : 'Apartamento', u.apto], ['Propietario', u.nombre], ['Período', r.mes], ['Vence', r.venc]].map(([a, b]) => `<div><div class="text-xs text-gray-500">${a}</div><div class="font-semibold">${esc(b)}</div></div>`).join('')}</div>
+    <div style="background:var(--c);color:var(--on);padding:16px;display:flex;gap:12px;align-items:center">${c.logo ? `<img src="${c.logo}" style="width:56px;height:56px;object-fit:contain;background:#fff;border-radius:12px;padding:4px">` : ''}<div><div class="text-xs opacity-80">RECIBO DE CONDOMINIO</div><div class="text-lg font-bold">${esc(c.nombre)}</div><div class="text-xs opacity-80">N.º ${r.code}</div></div></div>
+    <div class="p-4 text-sm">${datosLinea(c)}
+      <div class="grid grid-cols-2 gap-2 mb-3">${[[c.tipo === 'Conjunto' ? 'Casa' : 'Apartamento', u.apto], ['Propietario', u.nombre], ['Período', r.mes], ...(r.emi ? [['Emitido', r.emi]] : []), ['Vence', r.venc]].map(([a, b]) => `<div><div class="text-xs text-gray-500">${a}</div><div class="font-semibold">${esc(b)}</div></div>`).join('')}</div>
       <div class="text-xs text-gray-500 mb-1">Detalle</div>
       ${lineas(r).map(([a, b]) => `<div class="flex justify-between py-1 border-b"><span>${esc(a)}</span><span>${$$(b, c.moneda)}</span></div>`).join('')}
       <div class="flex justify-between items-center mt-3 p-3 rounded-xl" style="background:#f3f4f6"><span class="font-bold">TOTAL</span><span class="text-xl font-bold">${$$(r.total, c.moneda)}</span></div>
       <div class="grid grid-cols-3 gap-2 mt-2">${kpi('Total', r.total, c)}${kpi('Pagado', pg, c)}${kpi('Pendiente', pen, c)}</div>
       <div class="mt-2">${badge(stat(r))}</div>
       ${md.length && pen > 0 ? `<div class="mt-3"><div class="text-xs text-gray-500 mb-1">Datos para pagar</div>${md.map(medioHtml).join('')}</div>` : ''}
-      <div class="flex gap-2 mt-4 flex-wrap">${btn('bajarRecibo', ic('download', 16) + ' Descargar', r.code)}${btn('print', 'Imprimir', '', 'bg-gray-700')}${btn('close', 'Cerrar', '', 'bg-gray-700')}</div>
+      ${c.pie || c.junta ? `<div class="text-xs text-gray-500 mt-3">${esc(c.pie || '')}${c.junta ? ' · Administración: ' + esc(c.junta) : ''}</div>` : ''}<div class="flex gap-2 mt-4 flex-wrap">${btn('bajarRecibo', ic('download', 16) + ' Descargar', r.code)}${btn('print', 'Imprimir', '', 'bg-gray-700')}${btn('close', 'Cerrar', '', 'bg-gray-700')}</div>
     </div></div></div>`;
 }
+const drawer = (tabs, c) => !menu ? '' : `<div class="fixed inset-0 z-40 flex" style="max-width:var(--w,448px);margin:auto"><div class="flex flex-col" style="width:290px;max-width:84%;background:#fff;color:#1f2937;box-shadow:4px 0 24px rgba(0,0,0,.25);overflow-y:auto">
+  <div style="background:var(--c);color:var(--on);padding:18px 16px;padding-top:max(18px,env(safe-area-inset-top))"><div class="logo" style="margin-bottom:10px">${c && c.logo ? `<img src="${c.logo}" style="width:100%;height:100%;object-fit:contain;border-radius:10px;background:#fff;padding:2px">` : ic('building', 22)}</div><div class="font-semibold">${c ? esc(c.nombre) : 'CondoControl'}</div><div class="text-xs opacity-80">${esc(U.nombre)} · ${ROLES[U.rol]}</div></div>
+  <div class="flex-1 py-2">${tabs.map(t => `<button data-a="tab" data-x="${t[0]}" class="dr ${t[0] === tab ? 'on' : ''}">${ic(t[2], 20)}<span>${t[1]}</span>${bdg(t[0])}</button>`).join('')}</div>
+  <div class="p-3 border-t">${btn('logout', ic('logout', 16) + ' Cerrar sesión', '', 'bg-gray-700')}</div></div><div class="flex-1" data-a="menuOff" style="background:rgba(0,0,0,.45)"></div></div>`;
 function render() {
   theme(); normaliza();
   const app = $('#app');
@@ -381,9 +407,11 @@ function render() {
   const c = U.cid ? cond(U.cid) : null;
   if (c && c.estado === 'Suspendido') { app.innerHTML = `<div class="p-6 text-center mt-20"><div class="inline-flex w-16 h-16 rounded-2xl bg-red-100 text-red-600 items-center justify-center">${ic('lock', 32)}</div><h2 class="font-bold text-xl mt-3">Suscripción vencida</h2><p class="text-sm text-gray-600 my-3">El acceso a ${esc(c.nombre)} está suspendido. Contacta al administrador para renovar el servicio.</p>${btn('logout', 'Salir')}</div>`; return; }
   const tabs = TABS[U.rol].filter(t => t[0] !== 'port' || U.rol === 'inq' || U.cargo === 'Vigilante'); if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
-  app.innerHTML = `<div class="hdr flex justify-between items-center"><div class="flex items-center gap-3"><div class="logo">${ic('building', 22)}</div><div><div class="font-semibold leading-tight">${c ? esc(c.nombre) : 'CondoControl'}</div><div class="text-xs opacity-80">${esc(U.nombre)} · ${ROLES[U.rol]}</div></div></div>${btn('logout', ic('logout', 16) + ' Salir', '', 'bg-black/25')}</div>
+  const nv0 = document.querySelector('.nav'), sl0 = nv0 && nv0.scrollLeft || 0;
+  app.innerHTML = `<div class="hdr flex justify-between items-center"><div class="flex items-center gap-3">${btn('menu', ic('menu', 22), '', 'bg-black/25')}<div class="logo">${c && c.logo ? `<img src="${c.logo}" style="width:100%;height:100%;object-fit:contain;border-radius:10px;background:#fff;padding:2px">` : ic('building', 22)}</div><div><div class="font-semibold leading-tight">${c ? esc(c.nombre) : 'CondoControl'}</div><div class="text-xs opacity-80">${esc(U.nombre)} · ${ROLES[U.rol]}</div></div></div>${btn('logout', ic('logout', 18), '', 'bg-black/25')}</div>
   <main class="p-3 pb-28">${V[U.rol][tab]()}</main>
-  <nav class="nav">${tabs.map(t => `<button data-a="tab" data-x="${t[0]}" class="nb ${t[0] === tab ? 'on' : ''}">${ic(t[2], 22)}<em>${t[1]}</em>${bdg(t[0])}</button>`).join('')}</nav>${S.modal ? modal() : ''}${accModal()}`;
+  <nav class="nav">${tabs.map(t => `<button data-a="tab" data-x="${t[0]}" class="nb ${t[0] === tab ? 'on' : ''}">${ic(t[2], 22)}<em>${t[1]}</em>${bdg(t[0])}</button>`).join('')}</nav>${drawer(tabs, c)}${S.modal ? modal() : ''}${accModal()}`;
+  const nv = document.querySelector('.nav'); if (nv && nv.style !== undefined) { nv.scrollLeft = sl0; const on = nv.querySelector && nv.querySelector('.on'); if (on && (on.offsetLeft < nv.scrollLeft || on.offsetLeft + on.offsetWidth > nv.scrollLeft + nv.clientWidth)) nv.scrollLeft = on.offsetLeft - (nv.clientWidth - on.offsetWidth) / 2; }
 }
 const done = () => { save(); render(); };
 
@@ -393,11 +421,11 @@ const A = {
     let u = ONLINE ? (await findUser(nm).catch(() => null))?.find(x => x.pass === pw) : S.users.find(x => x.user === nm && x.pass === pw);
     if (!u) return flash('Usuario o clave incorrectos'); if (!PERM[MODE].includes(u.rol)) return flash(WRONG[MODE]);
     if (ONLINE) { await startSync(S, u.rol === 'super' ? null : u.cid, onRemote); u = S.users.find(x => x.id === u.id) || u; }
-    U = u; tab = ''; visto = null; entrar(); permisoNotif(); },
+    U = u; tab = ''; visto = null; menu = false; entrar(); permisoNotif(); armar(); },
   demo(x) { $('#l_u').value = x; $('#l_p').value = '1234'; A.login(); },
-  logout() { if (ONLINE) return location.reload(); U = null; S.modal = null; render(); },
+  logout() { if (ONLINE) return location.reload(); U = null; S.modal = null; menu = false; render(); },
   reset() { S = seed(); save(); flash('Datos restablecidos'); },
-  tab(x) { tab = x; render(); },
+  tab(x) { tab = x; menu = false; if (window.scrollTo) scrollTo(0, 0); render(); },
   newCondo() { const p = v('c_p'); if (!v('c_n') || !v('c_v')) return flash('Nombre y vencimiento obligatorios');
     S.condos.push({ id: uid(), nombre: v('c_n'), dir: v('c_d'), tipo: v('c_t'), moneda: v('c_m') || 'USD', plan: p, limite: PLANES[p].limite, venc: v('c_v'), estado: 'Activo', wa: '' }); done(); },
   newAdmin() { if (!v('n_u') || !v('n_p')) return flash('Completa usuario y clave'); S.users.push({ id: uid(), rol: 'adm', cid: v('n_c'), user: v('n_u'), pass: v('n_p'), nombre: v('n_n') || v('n_u') }); done(); flash('Administrador creado'); },
@@ -416,7 +444,7 @@ const A = {
     if (!S.gastos.some(g => g.cid === cid && !g.cerrado)) return flash('No hay gastos abiertos');
     const mes = new Date().toLocaleDateString('es', { month: 'long', year: 'numeric' }), ids = [];
     for (const x of calc(cid)) {
-      const r = { id: uid(), cid, uid: x.u.id, mes, mk: mkey(Date.now()), gen: x.gen, coc: x.coc, igu: x.igu, ext: x.ext, det: x.det, total: x.total, venc: day(10), code: 'CC-' + Math.random().toString(36).slice(2, 8).toUpperCase() };
+      const r = { id: uid(), cid, uid: x.u.id, mes, mk: mkey(Date.now()), emi: day(0), gen: x.gen, coc: x.coc, igu: x.igu, ext: x.ext, det: x.det, total: x.total, venc: day(10), code: 'CC-' + Math.random().toString(36).slice(2, 8).toUpperCase() };
       S.recibos.push(r); ids.push(r.id); x.u.extras = []; await sendEmail(x.u, r);
     }
     S.gastos.filter(g => g.cid === cid).forEach(g => { if (!g.cerrado) { g.mes = mes; g.mk = mkey(Date.now()); } g.cerrado = true; }); S.cierre[cid] = ids; done(); flash('Recibos publicados y enviados'); },
@@ -431,7 +459,7 @@ const A = {
     fr.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 1000 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = im.width * k; cv.height = im.height * k; cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); push(cv.toDataURL('image/jpeg', .7)); }; im.src = fr.result; };
     fr.readAsDataURL(f); },
   bajarFoto(id) { const p = S.pagos.find(q => q.id === id), u = usr(p.uid), ext = p.foto.slice(5, p.foto.indexOf(';')).split('/')[1] || 'jpg'; bajar(`comprobante-apto${u.apto}-${p.ref.replace(/[^\w-]/g, '')}.${ext}`, p.foto); },
-  bajarRecibo(code) { const r = S.recibos.find(x => x.code === code); bajar(`recibo-${r.code}.png`, reciboImg(r)); },
+  async bajarRecibo(code) { const r = S.recibos.find(x => x.code === code); bajar(`recibo-${r.code}.png`, await reciboImg(r)); },
   col(x) { U.color = x; done(); }, bgc(x) { U.bg = x; done(); }, colReset() { delete U.color; delete U.bg; done(); },
   novAdd() { const d = v('nv_d'); if (!d) return flash('Escribe la descripción');
     const n = { id: uid(), cid: U.cid, uid: U.rol === 'inq' ? U.id : (v('nv_u') || null), tipo: v('nv_t'), desc: d, fecha: v('nv_f') || day(0), estado: 'Activa', por: U.id, ts: Date.now() }; S.nov.push(n);
@@ -459,12 +487,14 @@ const A = {
   paga(id) { const w = usr(id); w.modo = v('pm' + id) || 'hora'; const m = v('pv' + id); if (m !== '') w.monto = +m || 0; if (w.modo === 'hora') w.tarifa = monto(w); done(); },
   nomPag(wid) { const w = usr(wid), mk = S.mes || mkey(Date.now()), r = resumen(w, mk); S.nomina.push({ id: uid(), cid: U.cid, wid, mes: mk, monto: +r.pago.toFixed(2), fecha: day(0) }); done(); },
   nomDel(id) { S.nomina = S.nomina.filter(n => n.id !== id); done(); },
+  saveDatos() { const c = cond(U.cid); c.nombre = v('dt_n') || c.nombre; c.dir = v('dt_d'); c.idf = v('dt_i'); c.tel = v('dt_t'); c.mail = v('dt_m'); c.junta = v('dt_j'); c.pie = v('dt_p'); done(); flash('Datos guardados'); },
+  delLogo() { delete cond(U.cid).logo; done(); },
   saveMon() { cond(U.cid).moneda = v('mon') || 'USD'; done(); flash('Moneda actualizada'); },
   addMedio() { const c = cond(U.cid); if (!v('md_n') || !v('md_d')) return flash('Indica el banco o billetera y el número'); c.medios = [...(c.medios || []), { id: uid(), tipo: v('md_t'), nombre: v('md_n'), dato: v('md_d'), titular: v('md_h'), extra: v('md_e') }]; done(); },
   delMedio(id) { const c = cond(U.cid); c.medios = (c.medios || []).filter(m => m.id !== id); done(); },
   copiar(x) { try { navigator.clipboard.writeText(x); flash('Copiado'); } catch (e) { flash(x); } },
   tarifa(id) { usr(id).tarifa = +v('tf' + id) || 0; done(); },
-  recPago(id) { const w = usr(id), mk = S.mes || mkey(Date.now()); bajar(`pago-${w.user}-${mk}.png`, pagoImg(w, mk)); },
+  async recPago(id) { const w = usr(id), mk = S.mes || mkey(Date.now()); bajar(`pago-${w.user}-${mk}.png`, await pagoImg(w, mk)); },
   addReg() { const t = v('r_t'), h = +v('r_h') || 0, m = +v('r_m') || 0, f = v('r_f');
     if (!v('r_w') || !f) return flash('Elige trabajador y fecha');
     if (['Feriado trabajado', 'Horas extra'].includes(t) && !h) return flash('Indica las horas');
@@ -501,6 +531,12 @@ const A = {
     const csv = '\ufeff' + [Object.keys(rows[0] || {}).join(';'), ...rows.map(o => Object.values(o).join(';'))].join('\n');
     bajar(nom + '.csv', 'data:text/csv;base64,' + btoa(unescape(encodeURIComponent(csv)))); },
   accOk() { acc = null; render(); },
+  menu() { menu = !menu; render(); }, menuOff() { menu = false; render(); },
+  editW(id) { edW = id; render(); }, cancelW() { edW = null; render(); },
+  saveW(id) { const w = usr(id); w.nombre = v('ew_n') || w.nombre; w.cargo = v('ew_c') || w.cargo; w.horario = v('ew_h'); w.modo = v('ew_m') || 'hora'; w.monto = +v('ew_v') || 0; if (w.modo === 'hora') w.tarifa = w.monto; edW = null; done(); },
+  quitaSueldo(id) { const w = usr(id); if (confirm('¿Quitar el sueldo de ' + w.nombre + '?')) { w.monto = 0; w.tarifa = 0; done(); } },
+  delW(id) { const w = usr(id); if (!confirm('¿Eliminar a ' + w.nombre + '? Se borrarán sus turnos, registros y pagos de nómina.')) return;
+    S.users = S.users.filter(u => u.id !== id); S.turnos = S.turnos.filter(t => t.wid !== id); S.regs = S.regs.filter(r => r.wid !== id); S.nomina = S.nomina.filter(n => n.wid !== id); S.msgs.forEach(m => { if (m.para === id) m.para = 'adm'; }); done(); },
   cambiarClave() { const n = v('np'); if (n.length < 4) return flash('Mínimo 4 caracteres'); U.pass = n; done(); flash('Clave actualizada'); },
   leer() { S.notifs.filter(n => n.cid === U.cid).forEach(n => n.leida = true); done(); },
   ver(x) { S.modal = x; render(); }, close() { S.modal = null; render(); }, print() { window.print(); },
@@ -510,5 +546,5 @@ const A = {
     done(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) A[b.dataset.a](b.dataset.x); });
-document.addEventListener('change', e => { const t = e.target, s = t.dataset.s; if (s) { cond(s).estado = t.value; done(); } else if (t.id === 'pc') { U.color = t.value; done(); } else if (t.id === 'pb') { U.bg = t.value; done(); } else if (t.id === 'mes') { S.mes = t.value; done(); } else if (t.id === 'hmes') { S.hmes = t.value; done(); } });
+document.addEventListener('change', e => { const t = e.target, s = t.dataset.s; if (s) { cond(s).estado = t.value; done(); } else if (t.id === 'pc') { U.color = t.value; done(); } else if (t.id === 'pb') { U.bg = t.value; done(); } else if (t.id === 'mes') { S.mes = t.value; done(); } else if (t.id === 'hmes') { S.hmes = t.value; done(); } else if (t.id === 'logoF' && t.files && t.files[0]) cargaLogo(t.files[0]); });
 render();
