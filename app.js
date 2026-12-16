@@ -1,16 +1,16 @@
 import { seed, PLANES, day } from './data.js';
 import { MODE } from './mode.js';
-import { ONLINE, push, startSync, findUser, initCloud } from './sync.js';
+import { ONLINE, COLS, push, startSync, findUser, initCloud } from './sync.js';
 import { WEB } from './firebase-config.js';
 const PERM = { staff: ['adm', 'trab'], tenant: ['inq'], master: ['super'], web: ['super', 'adm'], all: ['super', 'adm', 'inq', 'trab'] };
 const WRONG = { staff: 'Esta es la app del administrador y el personal. Los vecinos usan CondoControl Vecinos.', tenant: 'Esta es la app de vecinos. El administrador y el personal usan CondoControl Admin.', master: 'Esta app es solo para el administrador general.', web: 'El portal web es para administradores.', all: '' };
 const TITLES = { staff: 'CondoControl Admin', tenant: 'CondoControl Vecinos', master: 'CondoControl Master', web: 'CondoControl Web', all: 'CondoControl' };
 if (!window.Capacitor?.isNativePlatform?.() && ['web', 'staff', 'master'].includes(MODE)) { document.documentElement.style.setProperty('--w', '900px'); document.body.style.maxWidth = '900px'; }
-const vacio = () => ({ condos: [], users: [], gastos: [], recibos: [], pagos: [], msgs: [], avisos: [], cierre: {}, notifs: [], areas: [], reservas: [], turnos: [], regs: [], nov: [], port: [], caja: [], nomina: [] });
+const vacio = () => ({ condos: [], users: [], gastos: [], recibos: [], pagos: [], msgs: [], avisos: [], cierre: {}, notifs: [], areas: [], reservas: [], turnos: [], regs: [], nov: [], port: [], caja: [], nomina: [], subs: [] });
 const K = 'condocontrol_v1';
 let S = ONLINE ? vacio() : (JSON.parse(localStorage.getItem(K) || 'null') || seed());
 S.notifs = S.notifs || []; S.modal = null;
-['areas', 'reservas', 'turnos', 'regs', 'nov', 'port', 'caja', 'nomina'].forEach(k => S[k] = S[k] || []);
+['areas', 'reservas', 'turnos', 'regs', 'nov', 'port', 'caja', 'nomina', 'subs'].forEach(k => S[k] = S[k] || []);
 let U = null, tab = '';
 const save = () => { if (ONLINE) return push(S); try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) { flash('Memoria llena: no se pudo guardar'); } };
 const $ = s => document.querySelector(s);
@@ -47,7 +47,7 @@ const hrs = t => ['Sin cierre', 'Revisar'].includes(estT(t)) ? 0 : ((t.fin || Da
 function normaliza() { S.users.filter(u => u.rol === 'trab' && u.activo).forEach(u => { const o = openT(u); if (!o || estT(o) === 'Sin cierre') { u.activo = false; u.inicio = ''; } }); }
 const bdg = k => { const n = k === 'est' ? nun() : k === 'nov' ? S.nov.filter(x => x.cid === U.cid && x.estado === 'Activa').length : k === 'port' ? S.port.filter(x => (U.rol === 'inq' ? x.uid === U.id : x.cid === U.cid) && x.estado === 'Pendiente' && !(U.rol === 'inq' && x.visto)).length : k === 'bz' && U.rol === 'adm' ? S.msgs.filter(m => m.cid === U.cid && (!m.para || m.para === 'adm') && !m.resp).length : k === 'msg' ? S.msgs.filter(m => m.para === U.id && !m.resp).length : 0; return n ? `<b class="bdg">${n}</b>` : ''; };
 const hm = (base, tm, after) => { const d = new Date(base), [h, m] = tm.split(':'); d.setHours(+h, +m, 0, 0); if (after && d.getTime() <= after) d.setDate(d.getDate() + 1); return d.getTime(); };
-let edT = null, acc = null, edA = null, edW = null, menu = false;
+let edT = null, acc = null, edA = null, edW = null, menu = false, edC = null, edP = null, SU = null;
 const hh = t => new Date(t).toTimeString().slice(0, 5);
 const TIPOS = ['Día libre', 'Feriado trabajado', 'Horas extra', 'Bono', 'Descuento'];
 function resumen(w, mk) {
@@ -124,7 +124,7 @@ function calc(cid) {
 }
 const paid = r => sum(S.pagos.filter(p => p.rid === r.id && p.estado === 'Aprobado'));
 const stat = r => { const p = paid(r); return p >= r.total - .005 ? 'Pagado' : new Date(r.venc) < new Date() ? 'Mora' : p > 0 ? 'Abonado' : 'Pendiente'; };
-const COL = { 'En turno': 'bg-green-100 text-green-700', 'Fuera de turno': 'bg-gray-200 text-gray-700', Completado: 'bg-green-100 text-green-700', Autorizada: 'bg-green-100 text-green-700', Rechazada: 'bg-red-100 text-red-700', Pendiente: 'bg-yellow-100 text-yellow-700', Activa: 'bg-yellow-100 text-yellow-700', Finalizada: 'bg-green-100 text-green-700', 'En curso': 'bg-yellow-100 text-yellow-700', 'Sin cierre': 'bg-red-100 text-red-700', Revisar: 'bg-red-100 text-red-700', Correcto: 'bg-green-100 text-green-700', Editado: 'bg-blue-100 text-blue-700', Manual: 'bg-gray-200 text-gray-700', Aprobada: 'bg-green-100 text-green-700', Rechazada: 'bg-red-100 text-red-700', Pagado: 'bg-green-100 text-green-700', Mora: 'bg-red-100 text-red-700', Abonado: 'bg-yellow-100 text-yellow-700', Pendiente: 'bg-gray-200 text-gray-700' };
+const COL = { Activo: 'bg-green-100 text-green-700', Gracia: 'bg-yellow-100 text-yellow-700', Suspendido: 'bg-red-100 text-red-700', 'En turno': 'bg-green-100 text-green-700', 'Fuera de turno': 'bg-gray-200 text-gray-700', Completado: 'bg-green-100 text-green-700', Autorizada: 'bg-green-100 text-green-700', Rechazada: 'bg-red-100 text-red-700', Pendiente: 'bg-yellow-100 text-yellow-700', Activa: 'bg-yellow-100 text-yellow-700', Finalizada: 'bg-green-100 text-green-700', 'En curso': 'bg-yellow-100 text-yellow-700', 'Sin cierre': 'bg-red-100 text-red-700', Revisar: 'bg-red-100 text-red-700', Correcto: 'bg-green-100 text-green-700', Editado: 'bg-blue-100 text-blue-700', Manual: 'bg-gray-200 text-gray-700', Aprobada: 'bg-green-100 text-green-700', Rechazada: 'bg-red-100 text-red-700', Pagado: 'bg-green-100 text-green-700', Mora: 'bg-red-100 text-red-700', Abonado: 'bg-yellow-100 text-yellow-700', Pendiente: 'bg-gray-200 text-gray-700' };
 const badge = s => `<span class="chip ${COL[s] || 'bg-gray-100 text-gray-700'}">${s}</span>`;
 
 const btn = (a, t, x = '', cls = 'btn-main') => `<button data-a="${a}" data-x="${esc(x)}" class="btn ${/bg-gray/.test(cls) ? 'btn-sec' : cls}">${t}</button>`;
@@ -134,7 +134,7 @@ const card = h => `<div class="card">${h}</div>`;
 const h2 = t => `<div class="ttl">${t}</div>`;
 
 const TABS = {
-  super: [['dash', 'Panel', 'chart'], ['ed', 'Propiedades', 'building'], ['perfil', 'Perfil', 'sliders']],
+  super: [['dash', 'Panel', 'chart'], ['ed', 'Propiedades', 'building'], ['cobros', 'Cobros', 'coins'], ['perfil', 'Perfil', 'sliders']],
   adm: [['est', 'Estado', 'activity'], ['nov', 'Novedades', 'bell'], ['apt', 'Unidades', 'home'], ['gas', 'Gastos', 'wallet'], ['caja', 'Caja', 'coins'], ['hist', 'Historial', 'file'], ['pag', 'Pagos', 'check'], ['per', 'Personal', 'users'], ['hoja', 'Horarios', 'clock'], ['areas', 'Áreas', 'calendar'], ['bz', 'Buzón', 'message'], ['perfil', 'Ajustes', 'sliders']],
   inq: [['res', 'Resumen', 'clipboard'], ['cta', 'Cuenta', 'file'], ['pagar', 'Pagar', 'card'], ['port', 'Portería', 'door'], ['nov', 'Novedades', 'bell'], ['areas', 'Áreas', 'calendar'], ['turno', 'Personal', 'users'], ['bz', 'Buzón', 'message'], ['perfil', 'Perfil', 'sliders']],
   trab: [['main', 'Turno', 'clock'], ['port', 'Portería', 'door'], ['nov', 'Novedades', 'bell'], ['msg', 'Mensajes', 'message'], ['perfil', 'Perfil', 'sliders']]
@@ -165,8 +165,8 @@ const onRemote = () => { hookNuevos(); if (!U) return; const f = document.active
 document.addEventListener('focusout', () => { if (pend) setTimeout(() => { if (pend) { pend = false; render(); } }, 400); });
 const AppP = window.Capacitor?.Plugins?.App;
 const tabsDe = () => TABS[U.rol].filter(t => t[0] !== 'port' || U.rol === 'inq' || U.cargo === 'Vigilante');
-const hayAtras = () => !!U && !!(menu || acc || S.modal || edT || edA || edW || tab !== tabsDe()[0][0]);
-function atras() { if (menu) menu = false; else if (acc) acc = null; else if (S.modal) S.modal = null; else if (edT || edA || edW) { edT = null; edA = null; edW = null; } else tab = tabsDe()[0][0]; render(); }
+const hayAtras = () => !!U && !!(menu || acc || S.modal || edT || edA || edW || edC || edP || tab !== tabsDe()[0][0]);
+function atras() { if (menu) menu = false; else if (acc) acc = null; else if (S.modal) S.modal = null; else if (edT || edA || edW || edC || edP) { edT = null; edA = null; edW = null; edC = null; edP = null; } else tab = tabsDe()[0][0]; render(); }
 let cent = false; const armar = () => { if (!AppP && !cent) { history.pushState({ c: 1 }, '', '#app'); cent = true; } };
 if (AppP?.addListener) AppP.addListener('backButton', () => { if (hayAtras()) atras(); else AppP.exitApp?.(); });
 addEventListener('popstate', () => { cent = false; if (hayAtras()) { atras(); armar(); } });
@@ -183,20 +183,21 @@ V.adm.est = () => { const c = cond(U.cid), nt = S.notifs.filter(n => n.cid === c
   + card(h2('Estado de inquilinos') + btn('exportar', ic('download', 16) + ' Exportar a Excel') + '<div class="h-2"></div>' + '<div class="text-xs mb-2 flex gap-3 flex-wrap"><span><i class="dot bad"></i>Atrasado</span><span><i class="dot warn"></i>Por verificar</span><span><i class="dot ok"></i>Al día</span><span><i class="dot off"></i>Pendiente</span></div>'
     + apts(c.id).map(u => { const [t, cl, d] = st(u); return `<div class="border-l-4 ${cl} rounded p-2 mb-2 flex justify-between items-center"><div><b>${UL()} ${esc(u.apto)}</b> · ${esc(u.nombre)}<div class="text-xs">Debe: ${$$(d, c.moneda)}</div></div><b class="text-sm">${t}</b></div>`; }).join('')); };
 
-V.super.dash = () => {
-  const c = S.condos, act = c.filter(x => x.estado !== 'Suspendido');
-  const prox = act.filter(x => (new Date(x.venc) - Date.now()) / 864e5 <= 15);
-  const ing = act.reduce((s, x) => s + PLANES[x.plan].precio, 0);
-  return `<div class="grid grid-cols-2 gap-2">${[['Edificios', c.length], ['Activos', act.length], ['Próximos a vencer', prox.length], ['Ingreso mensual est.', '$' + ing]]
-    .map(([a, b]) => card(`<div class="text-xs text-gray-500">${a}</div><div class="text-2xl font-bold">${b}</div>`)).join('')}</div>` + h2('Estado de cuentas por propiedad') + c.map(x => card(`<div class="font-semibold">${esc(x.nombre)}</div><div class="text-xs text-gray-500">${x.tipo || 'Edificio'} · ${x.estado}</div>` + resumenCta(x))).join('');
-};
-V.super.ed = () => S.condos.map(c => card(`<b>${esc(c.nombre)}</b><div class="text-xs text-gray-500">${c.tipo || 'Edificio'} · ${esc(c.dir)} · ${c.moneda}</div>
-  <div class="text-sm">Plan ${c.plan} · ${apts(c.id).length}/${c.limite} unidades · vence ${c.venc}</div>${resumenCta(c)}
-  <select data-s="${c.id}" class="border rounded p-1 text-sm mt-1">${['Activo', 'Gracia', 'Suspendido'].map(e => `<option ${e === c.estado ? 'selected' : ''}>${e}</option>`).join('')}</select>`)).join('')
+V.super.dash = () => { const c = S.condos, act = c.filter(x => estEf(x) !== 'Suspendido'), mk = mkey(Date.now()), yr = String(new Date().getFullYear()), mm = x => ({ mon: x.mon, m: x.monto });
+  const prox = c.filter(x => diasPara(x) <= 30).sort((a, z) => diasPara(a) - diasPara(z)), fila = (a, b) => `<div class="flex justify-between text-sm py-1 border-t"><span>${a}</span><b>${b}</b></div>`;
+  return `<div class="grid grid-cols-2 gap-2">${[['Propiedades', c.length], ['Activas', act.length], ['Vencen en 30 días', prox.filter(x => diasPara(x) >= 0).length], ['Vencidas o suspendidas', c.filter(x => diasPara(x) < 0 || estEf(x) === 'Suspendido').length]]
+    .map(([a, b]) => card(`<div class="text-xs text-gray-500">${a}</div><div class="text-2xl font-bold">${b}</div>`)).join('')}</div>`
+  + card(h2('Ingresos por suscripciones') + fila('Cobrado este mes', sumMon(S.subs.filter(x => x.fecha.slice(0, 7) === mk).map(mm))) + fila('Cobrado este año', sumMon(S.subs.filter(x => x.fecha.slice(0, 4) === yr).map(mm))) + fila('Ingreso mensual estimado', sumMon(act.map(x => ({ mon: monedaC(x), m: precioMes(x) })))))
+  + card(h2('Próximos vencimientos') + (prox.map(x => `<div class="py-2 border-t"><div class="flex justify-between items-center"><b class="text-sm">${esc(x.nombre)}</b>${badge(estEf(x))}</div><div class="text-xs ${diasPara(x) < 0 ? 'text-red-600' : 'text-gray-500'}">${diasPara(x) >= 0 ? 'Vence ' + x.venc + ' (en ' + diasPara(x) + ' día(s))' : 'Venció el ' + x.venc + ' (hace ' + (-diasPara(x)) + ' día(s))'}</div><div class="flex gap-2 mt-1">${btn('payC', 'Registrar pago', x.id)}${remBtn(x)}</div></div>`).join('') || '<div class="text-sm text-gray-500">Nada por vencer en los próximos 30 días</div>'))
+  + h2('Estado de cuentas por propiedad') + c.map(x => card(`<div class="font-semibold">${esc(x.nombre)}</div><div class="text-xs text-gray-500">${x.tipo || 'Edificio'} · ${estEf(x)}</div>` + resumenCta(x))).join(''); };
+V.super.ed = () => S.condos.map(c => edC === c.id ? formC(c) : edP === c.id ? formP(c) : subCard(c)).join('')
   + card(h2('Nueva propiedad') + inp('c_n', 'Nombre') + inp('c_d', 'Dirección') + sel('c_t', [['Edificio', 'Edificio'], ['Conjunto', 'Conjunto de casas / urbanización']]) + sel('c_m', MON)
-    + sel('c_p', Object.entries(PLANES).map(([k, p]) => [k, `${k} (${p.limite} unidades)`])) + inp('c_v', 'Vencimiento', 'date') + btn('newCondo', 'Crear edificio'))
-  + card(h2('Asignar administrador') + sel('n_c', S.condos.map(c => [c.id, c.nombre])) + inp('n_u', 'Usuario') + inp('n_p', 'Clave') + inp('n_n', 'Nombre completo') + btn('newAdmin', 'Crear administrador'));
-
+    + sel('c_p', Object.entries(PLANES).map(([k, p]) => [k, `${k} (${p.limite} unidades)`])) + sel('c_k', [['Mensual', 'Cobro mensual'], ['Anual', 'Cobro anual']]) + inp('c_r', 'Precio de la suscripción (vacío = precio del plan)', 'number') + inp('c_v', 'Vence el', 'date') + btn('newCondo', 'Crear propiedad'))
+  + card(h2('Asignar administrador') + sel('n_c', S.condos.map(c => [c.id, c.nombre])) + inp('n_u', 'Usuario') + inp('n_p', 'Clave') + inp('n_n', 'Nombre completo') + inp('n_t', 'WhatsApp (con código de país)') + btn('newAdmin', 'Crear administrador'));
+V.super.cobros = () => { const l = S.subs.slice().sort((a, z) => z.fecha.localeCompare(a.fecha)), por = {};
+  l.forEach(x => { const k = x.fecha.slice(0, 7); (por[k] ||= []).push({ mon: x.mon, m: x.monto }); });
+  return card(h2('Cobrado por mes') + (Object.entries(por).map(([k, it]) => `<div class="flex justify-between text-sm py-1 border-t"><span>${mesLabel(k)}</span><b>${sumMon(it)}</b></div>`).join('') || '<div class="text-sm text-gray-500">Aún no hay cobros</div>'))
+    + h2('Historial de cobros') + (l.map(x => { const c = cond(x.cid); return card(`<div class="flex justify-between items-start"><div><b>${esc(c?.nombre || 'Propiedad eliminada')}</b><div class="text-xs text-gray-500">${x.fecha} · ${esc(x.metodo || 'sin método')} · ${x.ciclo}</div><div class="text-xs text-gray-500">Cubre ${x.desde} a ${x.hasta}${x.nota ? ' · ' + esc(x.nota) : ''}</div></div><div class="text-right"><b>${x.mon} ${x.monto.toFixed(2)}</b><div class="mt-1">${btn('subDel', ic('x', 14), x.id, 'bg-red-600')}</div></div></div>`); }).join('') || card('Sin cobros registrados')); };
 V.adm.apt = () => { const c = cond(U.cid);
   return card(`<div class="text-sm">Plan <b>${c.plan}</b>: ${apts(c.id).length}/${c.limite} unidades</div>`)
   + apts(c.id).map(u => card(`<b>${UL()} ${esc(u.apto)}</b> · ${esc(u.nombre)}<div class="text-xs text-gray-500">${u.pisos} piso(s) · ${u.cocheras} cochera(s) · ${esc(u.tel)} · ${esc(u.mail)} · usuario ${esc(u.user)}</div>
@@ -298,6 +299,35 @@ V.adm.hist = () => { const c = cond(U.cid), mk = S.hmes || mkey(Date.now()), ms 
   + card(`<div class="text-xs text-gray-500 mb-1">Ver recibos y gastos de</div><select id="hmes" class="field" style="margin:0">${ms.map(m => `<option value="${m}" ${m === mk ? 'selected' : ''}>${mesLabel(m)}</option>`).join('')}</select>`)
   + card(h2('Recibos de ' + mesLabel(mk)) + (rs.map(r => { const u = usr(r.uid); return `<div class="flex justify-between items-center py-2 border-t text-sm"><div><b>${UL(c)} ${esc(u?.apto)}</b> ${esc(u?.nombre)}<div class="text-xs text-gray-500">${$$(r.total, c.moneda)} · pagado ${$$(paid(r), c.moneda)}</div></div><div class="flex items-center gap-2">${badge(stat(r))}${btn('ver', 'Ver', r.code, 'bg-gray-700')}</div></div>`; }).join('') || '<div class="text-sm text-gray-500">No hay recibos en este mes</div>'))
   + card(h2('Gastos de ' + mesLabel(mk)) + (Object.entries(gcat).map(([k, m]) => `<div class="flex justify-between text-sm py-1"><span>${esc(k)}</span><b>${$$(m, c.moneda)}</b></div>`).join('') || '<div class="text-sm text-gray-500">Sin gastos cerrados en este mes</div>')); };
+const gr = c => c.gracia ?? 7;
+const addMes = (d, n) => { const x = new Date(d + 'T12:00'); x.setMonth(x.getMonth() + n); return x.toISOString().slice(0, 10); };
+const addDias = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+const diasPara = c => Math.ceil((new Date(c.venc + 'T23:59:59').getTime() - Date.now()) / 864e5);
+const estEf = c => { if (c.estado === 'Suspendido') return 'Suspendido'; const pas = Math.floor((Date.now() - new Date(c.venc + 'T23:59:59').getTime()) / 864e5); return pas > gr(c) ? 'Suspendido' : pas >= 0 ? 'Gracia' : c.estado; };
+const precioC = c => c.precio ?? PLANES[c.plan]?.precio ?? 0, monedaC = c => c.cmon || 'USD', precioMes = c => precioC(c) / (c.ciclo === 'Anual' ? 12 : 1);
+const sumMon = it => { const m = {}; it.forEach(x => m[x.mon] = (m[x.mon] || 0) + x.m); const e = Object.entries(m); return e.length ? e.map(([k, v]) => `${k} ${v.toFixed(2)}`).join(' · ') : '0.00'; };
+const aviso = c => U.rol === 'adm' && c && !SU && estEf(c) === 'Gracia' ? card(`<div class="ttl text-red-700">Tu suscripción venció el ${c.venc}</div><div class="text-sm">Renuévala antes del ${addDias(c.venc, gr(c))} para no perder el acceso. Comunícate con CondoControl.</div>`) : '';
+const bannerSU = c => SU ? `<div style="background:#f59e0b;color:#111;padding:6px 12px;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span>Viendo como administrador de ${esc(c?.nombre || '')}</span>${btn('volverMaster', 'Volver a Master', '', 'bg-gray-700')}</div>` : '';
+const remBtn = c => { const a = S.users.find(u => u.rol === 'adm' && u.cid === c.id), d = diasPara(c);
+  const m = `Hola ${a ? a.nombre.split(' ')[0] : ''}, te escribo de CondoControl: la suscripción de ${c.nombre} ${d >= 0 ? 'vence el ' + c.venc : 'venció el ' + c.venc}. Plan ${c.plan} (${c.ciclo || 'Mensual'}): ${monedaC(c)} ${precioC(c).toFixed(2)}. ¿Te envío los datos para renovar?`;
+  return `<a target="_blank" href="https://wa.me/${((a && a.tel) || c.tel || '').replace(/\D/g, '')}?text=${encodeURIComponent(m)}" class="btn btn-sec" style="text-decoration:none">${ic('message', 16)} Recordar</a>`; };
+const formC = c => { const l = (t, h) => `<label class="text-xs text-gray-600">${t}</label>${h}`, o = (arr, cur) => arr.map(([k, t]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t}</option>`).join('');
+  return card(h2('Plan y datos de ' + esc(c.nombre)) + l('Nombre', `<input id="ec_n" class="field" value="${esc(c.nombre)}">`) + l('Dirección', `<input id="ec_d" class="field" value="${esc(c.dir || '')}">`)
+    + l('Tipo', `<select id="ec_t" class="field">${o([['Edificio', 'Edificio'], ['Conjunto', 'Conjunto de casas / urbanización']], c.tipo || 'Edificio')}</select>`)
+    + l('Plan', `<select id="ec_p" class="field">${o(Object.entries(PLANES).map(([k, p]) => [k, `${k} (${p.limite} unidades)`]), c.plan)}</select>`)
+    + l('Límite de unidades', `<input id="ec_l" type="number" class="field" value="${c.limite}">`) + l('Ciclo de cobro', `<select id="ec_k" class="field">${o([['Mensual', 'Mensual'], ['Anual', 'Anual']], c.ciclo || 'Mensual')}</select>`)
+    + l('Precio de la suscripción', `<input id="ec_r" type="number" step="any" class="field" value="${precioC(c)}">`) + l('Moneda de cobro', `<select id="ec_m" class="field">${o(MON.map(m => [m[0], m[1]]), monedaC(c))}</select>`)
+    + l('Vence el', `<input id="ec_v" type="date" class="field" value="${c.venc}">`) + l('Días de gracia después de vencer', `<input id="ec_g" type="number" class="field" value="${gr(c)}">`)
+    + `<div class="flex gap-2">${btn('saveC', 'Guardar', c.id)}${btn('cancelC', 'Cancelar', '', 'bg-gray-700')}</div>`); };
+const formP = c => { const ini = c.venc > day(0) ? c.venc : day(0), hasta = addMes(ini, c.ciclo === 'Anual' ? 12 : 1);
+  return card(h2('Registrar pago de ' + esc(c.nombre)) + `<div class="text-xs text-gray-500 mb-2">Cubre desde ${ini} hasta ${hasta} (${c.ciclo || 'Mensual'}).</div><label class="text-xs text-gray-600">Monto (${monedaC(c)})</label><input id="pg_m" type="number" step="any" class="field" value="${precioC(c)}">`
+    + inp('pg_t', 'Método (transferencia, efectivo, Yape, Zelle...)') + inp('pg_n', 'Nota (opcional)') + `<div class="flex gap-2">${btn('payOk', 'Confirmar pago', c.id)}${btn('cancelC', 'Cancelar', '', 'bg-gray-700')}</div>`); };
+const subCard = c => { const adm = S.users.find(u => u.rol === 'adm' && u.cid === c.id), ef = estEf(c), d = diasPara(c), ult = S.subs.filter(x => x.cid === c.id).sort((a, z) => z.fecha.localeCompare(a.fecha)).slice(0, 3);
+  return card(`<div class="flex justify-between items-start gap-2"><div><b>${esc(c.nombre)}</b><div class="text-xs text-gray-500">${c.tipo || 'Edificio'} · ${esc(c.dir || '')} · ${c.moneda}${adm ? ' · Admin: ' + esc(adm.nombre) : ' · sin administrador'}</div></div>${badge(ef)}</div>
+    <div class="text-sm mt-1">Plan ${c.plan} · ${c.ciclo || 'Mensual'} · ${monedaC(c)} ${precioC(c).toFixed(2)} · ${apts(c.id).length}/${c.limite} unidades</div>
+    <div class="text-xs ${d < 0 ? 'text-red-600' : 'text-gray-500'}">${d >= 0 ? 'Vence ' + c.venc + ' (en ' + d + ' día(s))' : 'Venció el ' + c.venc + ' (hace ' + (-d) + ' día(s))'}</div>${resumenCta(c)}
+    ${ult.map(x => `<div class="text-xs text-gray-500">Pagó ${x.mon} ${x.monto.toFixed(2)} el ${x.fecha} · cubre hasta ${x.hasta}</div>`).join('')}
+    <div class="flex gap-2 flex-wrap mt-2">${btn('payC', 'Registrar pago', c.id)}${btn('editC', ic('edit', 14) + ' Plan', c.id, 'bg-gray-700')}${remBtn(c)}${btn('verComo', 'Ver como admin', c.id, 'bg-gray-700')}${btn('prorC', 'Prórroga 7 días', c.id, 'bg-gray-700')}${btn('toggleC', c.estado === 'Suspendido' ? 'Reactivar' : 'Suspender', c.id, c.estado === 'Suspendido' ? 'bg-green-600' : 'bg-gray-700')}${btn('delC', ic('x', 14), c.id, 'bg-red-600')}</div>`); };
 const bal = cid => {
   const cob = sm(S.pagos.filter(p => p.cid === cid && p.estado === 'Aprobado'), p => p.m), cj = S.caja.filter(x => x.cid === cid);
   const ing = sm(cj.filter(x => x.tipo === 'Ingreso'), x => x.m), egr = sm(cj.filter(x => x.tipo === 'Egreso'), x => x.m);
@@ -405,11 +435,11 @@ function render() {
   const app = $('#app');
   if (!U) { app.innerHTML = loginView(); const q = new URLSearchParams(typeof location !== 'undefined' ? location.search || '' : '').get('u'); if (q && $('#l_u')) $('#l_u').value = q; return; }
   const c = U.cid ? cond(U.cid) : null;
-  if (c && c.estado === 'Suspendido') { app.innerHTML = `<div class="p-6 text-center mt-20"><div class="inline-flex w-16 h-16 rounded-2xl bg-red-100 text-red-600 items-center justify-center">${ic('lock', 32)}</div><h2 class="font-bold text-xl mt-3">Suscripción vencida</h2><p class="text-sm text-gray-600 my-3">El acceso a ${esc(c.nombre)} está suspendido. Contacta al administrador para renovar el servicio.</p>${btn('logout', 'Salir')}</div>`; return; }
+  if (c && !SU && estEf(c) === 'Suspendido') { app.innerHTML = `<div class="p-6 text-center mt-20"><div class="inline-flex w-16 h-16 rounded-2xl bg-red-100 text-red-600 items-center justify-center">${ic('lock', 32)}</div><h2 class="font-bold text-xl mt-3">Suscripción vencida</h2><p class="text-sm text-gray-600 my-3">El acceso a ${esc(c.nombre)} está suspendido. ${U.rol === 'adm' ? 'Comunícate con CondoControl para renovar la suscripción.' : 'Contacta al administrador del edificio.'}</p>${btn('logout', 'Salir')}</div>`; return; }
   const tabs = TABS[U.rol].filter(t => t[0] !== 'port' || U.rol === 'inq' || U.cargo === 'Vigilante'); if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
   const nv0 = document.querySelector('.nav'), sl0 = nv0 && nv0.scrollLeft || 0;
-  app.innerHTML = `<div class="hdr flex justify-between items-center"><div class="flex items-center gap-3">${btn('menu', ic('menu', 22), '', 'bg-black/25')}<div class="logo">${c && c.logo ? `<img src="${c.logo}" style="width:100%;height:100%;object-fit:contain;border-radius:10px;background:#fff;padding:2px">` : ic('building', 22)}</div><div><div class="font-semibold leading-tight">${c ? esc(c.nombre) : 'CondoControl'}</div><div class="text-xs opacity-80">${esc(U.nombre)} · ${ROLES[U.rol]}</div></div></div>${btn('logout', ic('logout', 18), '', 'bg-black/25')}</div>
-  <main class="p-3 pb-28">${V[U.rol][tab]()}</main>
+  app.innerHTML = `${bannerSU(c)}<div class="hdr flex justify-between items-center"><div class="flex items-center gap-3">${btn('menu', ic('menu', 22), '', 'bg-black/25')}<div class="logo">${c && c.logo ? `<img src="${c.logo}" style="width:100%;height:100%;object-fit:contain;border-radius:10px;background:#fff;padding:2px">` : ic('building', 22)}</div><div><div class="font-semibold leading-tight">${c ? esc(c.nombre) : 'CondoControl'}</div><div class="text-xs opacity-80">${esc(U.nombre)} · ${ROLES[U.rol]}</div></div></div>${btn('logout', ic('logout', 18), '', 'bg-black/25')}</div>
+  <main class="p-3 pb-28">${aviso(c)}${V[U.rol][tab]()}</main>
   <nav class="nav">${tabs.map(t => `<button data-a="tab" data-x="${t[0]}" class="nb ${t[0] === tab ? 'on' : ''}">${ic(t[2], 22)}<em>${t[1]}</em>${bdg(t[0])}</button>`).join('')}</nav>${drawer(tabs, c)}${S.modal ? modal() : ''}${accModal()}`;
   const nv = document.querySelector('.nav'); if (nv && nv.style !== undefined) { nv.scrollLeft = sl0; const on = nv.querySelector && nv.querySelector('.on'); if (on && (on.offsetLeft < nv.scrollLeft || on.offsetLeft + on.offsetWidth > nv.scrollLeft + nv.clientWidth)) nv.scrollLeft = on.offsetLeft - (nv.clientWidth - on.offsetWidth) / 2; }
 }
@@ -427,8 +457,8 @@ const A = {
   reset() { S = seed(); save(); flash('Datos restablecidos'); },
   tab(x) { tab = x; menu = false; if (window.scrollTo) scrollTo(0, 0); render(); },
   newCondo() { const p = v('c_p'); if (!v('c_n') || !v('c_v')) return flash('Nombre y vencimiento obligatorios');
-    S.condos.push({ id: uid(), nombre: v('c_n'), dir: v('c_d'), tipo: v('c_t'), moneda: v('c_m') || 'USD', plan: p, limite: PLANES[p].limite, venc: v('c_v'), estado: 'Activo', wa: '' }); done(); },
-  newAdmin() { if (!v('n_u') || !v('n_p')) return flash('Completa usuario y clave'); S.users.push({ id: uid(), rol: 'adm', cid: v('n_c'), user: v('n_u'), pass: v('n_p'), nombre: v('n_n') || v('n_u') }); done(); flash('Administrador creado'); },
+    S.condos.push({ id: uid(), nombre: v('c_n'), dir: v('c_d'), tipo: v('c_t'), moneda: v('c_m') || 'USD', plan: p, limite: PLANES[p].limite, ciclo: v('c_k') || 'Mensual', precio: +v('c_r') || PLANES[p].precio, cmon: 'USD', gracia: 7, venc: v('c_v'), estado: 'Activo', wa: '' }); done(); },
+  newAdmin() { if (!v('n_u') || !v('n_p')) return flash('Completa usuario y clave'); const nid = uid(); acc = nid; S.users.push({ id: nid, rol: 'adm', cid: v('n_c'), user: v('n_u'), pass: v('n_p'), nombre: v('n_n') || v('n_u'), tel: v('n_t') }); done(); },
   addApt() { const c = cond(U.cid);
     if (apts(c.id).length >= c.limite) return flash(`Límite del plan ${c.plan}: ${c.limite} unidades`);
     if (!v('a_u') || !v('a_p') || !v('a_n') || !v('a_a')) return flash('Completa usuario, clave, nombre y apto');
@@ -530,6 +560,17 @@ const A = {
     }
     const csv = '\ufeff' + [Object.keys(rows[0] || {}).join(';'), ...rows.map(o => Object.values(o).join(';'))].join('\n');
     bajar(nom + '.csv', 'data:text/csv;base64,' + btoa(unescape(encodeURIComponent(csv)))); },
+  payC(id) { edP = id; edC = null; tab = 'ed'; render(); }, editC(id) { edC = id; edP = null; render(); }, cancelC() { edC = null; edP = null; render(); },
+  payOk(id) { const c = cond(id), m = +v('pg_m'); if (!m) return flash('Indica el monto'); const ini = c.venc > day(0) ? c.venc : day(0), hasta = addMes(ini, c.ciclo === 'Anual' ? 12 : 1);
+    S.subs.push({ id: uid(), cid: id, monto: m, mon: monedaC(c), ciclo: c.ciclo || 'Mensual', desde: ini, hasta, metodo: v('pg_t'), nota: v('pg_n'), fecha: day(0) }); c.venc = hasta; c.estado = 'Activo'; edP = null; done(); flash('Pago registrado'); },
+  saveC(id) { const c = cond(id), p = v('ec_p') || c.plan; c.nombre = v('ec_n') || c.nombre; c.dir = v('ec_d'); c.tipo = v('ec_t') || c.tipo; c.plan = p; c.ciclo = v('ec_k') || 'Mensual'; c.precio = +v('ec_r') || 0; c.limite = +v('ec_l') || PLANES[p].limite; c.venc = v('ec_v') || c.venc; c.gracia = v('ec_g') === '' ? 7 : +v('ec_g'); c.cmon = v('ec_m') || 'USD'; edC = null; done(); },
+  toggleC(id) { const c = cond(id); c.estado = c.estado === 'Suspendido' ? 'Activo' : 'Suspendido'; done(); },
+  prorC(id) { const c = cond(id); c.venc = addDias(day(0), 7); if (c.estado === 'Suspendido') c.estado = 'Activo'; done(); flash('Prórroga de 7 días'); },
+  delC(id) { const c = cond(id); if (!confirm('¿Eliminar ' + c.nombre + ' y TODOS sus datos (vecinos, recibos, pagos, personal)? No se puede deshacer.')) return; if (!confirm('Última confirmación: se borrará ' + c.nombre + ' para siempre.')) return;
+    COLS.forEach(k => { if (k !== 'condos') S[k] = (S[k] || []).filter(x => x.cid !== id); }); delete S.cierre[id]; S.condos = S.condos.filter(x => x.id !== id); done(); },
+  subDel(id) { if (confirm('¿Eliminar este cobro del historial? La fecha de vencimiento no cambia.')) { S.subs = S.subs.filter(x => x.id !== id); done(); } },
+  verComo(id) { const a = S.users.find(u => u.rol === 'adm' && u.cid === id); if (!a) return flash('Esta propiedad aún no tiene administrador'); SU = U; U = a; tab = ''; render(); },
+  volverMaster() { U = SU; SU = null; tab = ''; render(); },
   accOk() { acc = null; render(); },
   menu() { menu = !menu; render(); }, menuOff() { menu = false; render(); },
   editW(id) { edW = id; render(); }, cancelW() { edW = null; render(); },

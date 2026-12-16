@@ -5,9 +5,9 @@ const inq = (id, cid, user, nombre, apto, tel, pisos, cocheras, extras = []) =>
   ({ id, rol: 'inq', cid, user, pass: '1234', nombre, apto, tel, mail: user + '@mail.com', pisos, cocheras, extras });
 export const seed = () => ({
   condos: [
-    { id: 'c1', nombre: 'Residencial Los Pinos', dir: 'Av. Principal 123', tipo: 'Edificio', moneda: 'USD', plan: 'Básico', limite: 15, venc: day(10), estado: 'Activo', wa: 'https://chat.whatsapp.com/demo', medios: [{ id: 'md1', tipo: 'Banco', nombre: 'Banco de ejemplo', dato: '0000-0000-00-0000000000', titular: 'Junta Residencial Los Pinos', extra: 'Cuenta de ahorro' }, { id: 'md2', tipo: 'Billetera', nombre: 'Yape', dato: '999 888 777', titular: 'Junta Los Pinos', extra: '' }] },
-    { id: 'c2', nombre: 'Torres del Sol', dir: 'Calle 8 #45', tipo: 'Edificio', moneda: 'USD', plan: 'Residencial', limite: 40, venc: day(-20), estado: 'Suspendido', wa: '' },
-    { id: 'c3', nombre: 'Urbanización Los Cedros', dir: 'Vía Norte km 4', tipo: 'Conjunto', moneda: 'USD', plan: 'Conjunto', limite: 100, venc: day(40), estado: 'Activo', wa: '' }
+    { id: 'c1', nombre: 'Residencial Los Pinos', dir: 'Av. Principal 123', tipo: 'Edificio', moneda: 'USD', plan: 'Básico', limite: 15, venc: day(10), estado: 'Activo', ciclo: 'Mensual', precio: 20, cmon: 'USD', gracia: 7, wa: 'https://chat.whatsapp.com/demo', medios: [{ id: 'md1', tipo: 'Banco', nombre: 'Banco de ejemplo', dato: '0000-0000-00-0000000000', titular: 'Junta Residencial Los Pinos', extra: 'Cuenta de ahorro' }, { id: 'md2', tipo: 'Billetera', nombre: 'Yape', dato: '999 888 777', titular: 'Junta Los Pinos', extra: '' }] },
+    { id: 'c2', nombre: 'Torres del Sol', dir: 'Calle 8 #45', tipo: 'Edificio', moneda: 'USD', plan: 'Residencial', limite: 40, venc: day(-20), estado: 'Suspendido', ciclo: 'Mensual', precio: 45, cmon: 'USD', gracia: 7, wa: '' },
+    { id: 'c3', nombre: 'Urbanización Los Cedros', dir: 'Vía Norte km 4', tipo: 'Conjunto', moneda: 'USD', plan: 'Conjunto', limite: 100, venc: day(40), estado: 'Activo', ciclo: 'Anual', precio: 900, cmon: 'USD', gracia: 7, wa: '' }
   ],
   users: [
     { id: 'u0', rol: 'super', user: 'super', pass: '1234', nombre: 'Dueño de la Plataforma' },
@@ -67,6 +67,10 @@ export const seed = () => ({
   ],
   caja: [{ id: 'cj1', cid: 'c1', tipo: 'Ingreso', desc: 'Saldo inicial de caja chica', m: 2000, fecha: day(-20), ts: Date.now() - 2e9 }],
   nomina: [],
+  subs: [
+    { id: 'sb1', cid: 'c1', monto: 20, mon: 'USD', ciclo: 'Mensual', desde: day(-20), hasta: day(10), metodo: 'Transferencia', nota: '', fecha: day(-20) },
+    { id: 'sb2', cid: 'c3', monto: 900, mon: 'USD', ciclo: 'Anual', desde: day(-325), hasta: day(40), metodo: 'Zelle', nota: 'Pago anual', fecha: day(-325) }
+  ],
   cierre: {},
   notifs: [{ id: 'n1', cid: 'c1', texto: 'Apto 101 · María Pérez reportó un pago de USD 50.00 (ref TR-955)', fecha: '', leida: false }]
 });

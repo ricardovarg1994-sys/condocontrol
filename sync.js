@@ -1,7 +1,7 @@
 import { FB } from './firebase-config.js';
 export const ONLINE = !!FB;
 const G = 'https://www.gstatic.com/firebasejs/10.12.2/';
-export const COLS = ['condos', 'users', 'gastos', 'recibos', 'pagos', 'msgs', 'avisos', 'notifs', 'areas', 'reservas', 'turnos', 'regs', 'nov', 'port', 'caja', 'nomina'];
+export const COLS = ['condos', 'users', 'gastos', 'recibos', 'pagos', 'msgs', 'avisos', 'notifs', 'areas', 'reservas', 'turnos', 'regs', 'nov', 'port', 'caja', 'nomina', 'subs'];
 let db, fs, ready, unsub; const last = new Map();
 const cidOf = (c, r) => c === 'condos' ? r.id : (r.cid || '');
 function connect() {
