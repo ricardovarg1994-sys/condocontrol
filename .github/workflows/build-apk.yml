@@ -54,7 +54,7 @@ jobs:
       - run: |
           mkdir -p www
           cp landing.html www/index.html
-          for pair in admin:staff personal:staff vecinos:tenant ctl-q7x4m2:master; do
+          for pair in admin:staff personal:staff vecinos:tenant acceso:portal; do
             d=${pair%%:*}; m=${pair##*:}
             mkdir -p www/$d/js
             cp index.html www/$d/index.html
