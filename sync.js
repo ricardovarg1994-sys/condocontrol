@@ -1,7 +1,7 @@
 import { FB } from './firebase-config.js';
 export const ONLINE = !!FB;
 const G = 'https://www.gstatic.com/firebasejs/10.12.2/';
-export const COLS = ['condos', 'users', 'gastos', 'recibos', 'pagos', 'msgs', 'avisos', 'notifs', 'areas', 'reservas', 'turnos', 'regs', 'nov', 'port', 'caja', 'nomina', 'subs'];
+export const COLS = ['condos', 'users', 'gastos', 'recibos', 'pagos', 'msgs', 'avisos', 'notifs', 'areas', 'reservas', 'turnos', 'regs', 'nov', 'port', 'caja', 'nomina', 'subs', 'votaciones', 'sufragios', 'tickets', 'prov'];
 let db, fs, ready, unsub; const last = new Map();
 const cidOf = (c, r) => c === 'condos' ? r.id : (r.cid || '');
 function connect() {
@@ -58,5 +58,6 @@ export async function findUser(name) {
 export async function initCloud(seedFn) {
   await connect();
   const s = await fs.getDocs(fs.query(fs.collection(db, 'rec'), fs.where('col', '==', 'users'), fs.limit(1)));
-  if (s.empty) { await Promise.race([push(seedFn()), new Promise(r => setTimeout(r, 8000))]); last.clear(); }
+  if (s.empty && seedFn) { await Promise.race([push(seedFn()), new Promise(r => setTimeout(r, 8000))]); last.clear(); return true; }
+  return !s.empty;
 }

@@ -1,16 +1,17 @@
 import { seed, PLANES, day } from './data.js';
 import { MODE } from './mode.js';
 import { ONLINE, COLS, push, startSync, findUser, initCloud } from './sync.js';
-import { WEB } from './firebase-config.js';
-const PERM = { staff: ['adm', 'trab'], tenant: ['inq'], master: ['super'], web: ['super', 'adm'], all: ['super', 'adm', 'inq', 'trab'] };
-const WRONG = { staff: 'Esta es la app del administrador y el personal. Los vecinos usan CondoControl Vecinos.', tenant: 'Esta es la app de vecinos. El administrador y el personal usan CondoControl Admin.', master: 'Esta app es solo para el administrador general.', web: 'El portal web es para administradores.', all: '' };
-const TITLES = { staff: 'CondoControl Admin', tenant: 'CondoControl Vecinos', master: 'CondoControl Master', web: 'CondoControl Web', all: 'CondoControl' };
-if (!window.Capacitor?.isNativePlatform?.() && ['web', 'staff', 'master'].includes(MODE)) { document.documentElement.style.setProperty('--w', '900px'); document.body.style.maxWidth = '900px'; }
-const vacio = () => ({ condos: [], users: [], gastos: [], recibos: [], pagos: [], msgs: [], avisos: [], cierre: {}, notifs: [], areas: [], reservas: [], turnos: [], regs: [], nov: [], port: [], caja: [], nomina: [], subs: [] });
+import { WEB, DEMO, EMAIL } from './firebase-config.js';
+const PERM = { staff: ['adm', 'trab'], tenant: ['inq'], master: ['super'], web: ['super', 'adm'], portal: ['super', 'adm'], all: ['super', 'adm', 'inq', 'trab'] };
+const WRONG = { staff: 'Esta es la app del administrador y el personal. Los vecinos usan CondoControl Vecinos.', tenant: 'Esta es la app de vecinos. El administrador y el personal usan CondoControl Admin.', master: 'Esta app es solo para el administrador general.', web: 'El portal web es para administradores.', portal: 'Este acceso es para administradores. Los vecinos y el personal usan su propio enlace.', all: '' };
+const TITLES = { staff: 'CondoControl Admin', tenant: 'CondoControl Vecinos', master: 'CondoControl Master', web: 'CondoControl Web', portal: 'Acceso CondoControl', all: 'CondoControl' };
+if (!window.Capacitor?.isNativePlatform?.() && ['web', 'staff', 'master', 'portal'].includes(MODE)) { document.documentElement.style.setProperty('--w', '900px'); document.body.style.maxWidth = '900px'; }
+const vacio = () => ({ condos: [], users: [], gastos: [], recibos: [], pagos: [], msgs: [], avisos: [], cierre: {}, notifs: [], areas: [], reservas: [], turnos: [], regs: [], nov: [], port: [], caja: [], nomina: [], subs: [], votaciones: [], sufragios: [], tickets: [], prov: [] });
 const K = 'condocontrol_v1';
-let S = ONLINE ? vacio() : (JSON.parse(localStorage.getItem(K) || 'null') || seed());
+let S = ONLINE ? vacio() : (JSON.parse(localStorage.getItem(K) || 'null') || (DEMO ? seed() : vacio()));
 S.notifs = S.notifs || []; S.modal = null;
-['areas', 'reservas', 'turnos', 'regs', 'nov', 'port', 'caja', 'nomina', 'subs'].forEach(k => S[k] = S[k] || []);
+let falta = !ONLINE && !(S.users || []).length;
+['areas', 'reservas', 'turnos', 'regs', 'nov', 'port', 'caja', 'nomina', 'subs', 'votaciones', 'sufragios', 'tickets', 'prov'].forEach(k => S[k] = S[k] || []);
 let U = null, tab = '';
 const save = () => { if (ONLINE) return push(S); try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) { flash('Memoria llena: no se pudo guardar'); } };
 const $ = s => document.querySelector(s);
@@ -33,7 +34,7 @@ const IC = {
   clipboard: 'M9 3h6v3H9zM7 5H5v16h14V5h-2M9 12h6M9 16h6', file: 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6', card: 'M2 5h20v14H2zM2 10h20M6 15h4',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2', building: 'M5 21V3h9v18M14 9h5v12M2 21h20M9 7h1M9 11h1M9 15h1', clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
   activity: 'M22 12h-4l-3 9L9 3l-3 9H2', download: 'M12 3v12M7 10l5 5 5-5M4 21h16', logout: 'M9 21H5V3h4M16 17l5-5-5-5M21 12H9', lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
-  edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', x: 'M18 6L6 18M6 6l12 12', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10 21h4', door: 'M6 21V3h12v18M3 21h18M14 12h.01', coins: 'M12 8c4 0 7-1.3 7-3s-3-3-7-3-7 1.3-7 3 3 3 7 3zM5 5v6c0 1.7 3 3 7 3s7-1.3 7-3V5M5 11v6c0 1.7 3 3 7 3s7-1.3 7-3v-6', menu: 'M3 6h18M3 12h18M3 18h18'
+  edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', x: 'M18 6L6 18M6 6l12 12', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10 21h4', door: 'M6 21V3h12v18M3 21h18M14 12h.01', coins: 'M12 8c4 0 7-1.3 7-3s-3-3-7-3-7 1.3-7 3 3 3 7 3zM5 5v6c0 1.7 3 3 7 3s7-1.3 7-3V5M5 11v6c0 1.7 3 3 7 3s7-1.3 7-3v-6', menu: 'M3 6h18M3 12h18M3 18h18', vote: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9', tools: 'M14.7 6.3a4 4 0 0 0-5 5L3 18l3 3 6.7-6.7a4 4 0 0 0 5-5l-2.4 2.4-2.6-.6-.6-2.6z', book: 'M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4zM8 4v16'
 };
 const ic = (n, z = 22) => `<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${IC[n]}"/></svg>`;
 const ROLES = { super: 'Super-Administrador', adm: 'Administrador', inq: 'Propietario / Inquilino', trab: 'Personal' };
@@ -45,9 +46,9 @@ function estT(t) { const h = ((t.fin || Date.now()) - t.ini) / 36e5, mx = CF(con
   return h > mx ? 'Revisar' : t.man ? 'Manual' : t.edit ? 'Editado' : 'Correcto'; }
 const hrs = t => ['Sin cierre', 'Revisar'].includes(estT(t)) ? 0 : ((t.fin || Date.now()) - t.ini) / 36e5;
 function normaliza() { S.users.filter(u => u.rol === 'trab' && u.activo).forEach(u => { const o = openT(u); if (!o || estT(o) === 'Sin cierre') { u.activo = false; u.inicio = ''; } }); }
-const bdg = k => { const n = k === 'est' ? nun() : k === 'nov' ? S.nov.filter(x => x.cid === U.cid && x.estado === 'Activa').length : k === 'port' ? S.port.filter(x => (U.rol === 'inq' ? x.uid === U.id : x.cid === U.cid) && x.estado === 'Pendiente' && !(U.rol === 'inq' && x.visto)).length : k === 'bz' && U.rol === 'adm' ? S.msgs.filter(m => m.cid === U.cid && (!m.para || m.para === 'adm') && !m.resp).length : k === 'msg' ? S.msgs.filter(m => m.para === U.id && !m.resp).length : 0; return n ? `<b class="bdg">${n}</b>` : ''; };
+const bdg = k => { const n = k === 'est' ? nun() : k === 'nov' ? S.nov.filter(x => x.cid === U.cid && x.estado === 'Activa').length : k === 'port' ? S.port.filter(x => (U.rol === 'inq' ? x.uid === U.id : x.cid === U.cid) && x.estado === 'Pendiente' && !(U.rol === 'inq' && x.visto)).length : k === 'bz' && U.rol === 'adm' ? S.msgs.filter(m => m.cid === U.cid && (!m.para || m.para === 'adm') && !m.resp).length : k === 'msg' ? S.msgs.filter(m => m.para === U.id && !m.resp).length : k === 'votos' && U.rol === 'inq' ? S.votaciones.filter(p => p.cid === U.cid && estV(p) === 'Abierta' && !S.sufragios.some(x => x.pid === p.id && x.uid === U.id)).length : k === 'tick' ? S.tickets.filter(t => t.cid === U.cid && (U.rol === 'adm' ? t.estado === 'Abierto' : U.rol === 'trab' ? t.asig === 'w:' + U.id && ['Abierto', 'En proceso'].includes(t.estado) : false)).length : 0; return n ? `<b class="bdg">${n}</b>` : ''; };
 const hm = (base, tm, after) => { const d = new Date(base), [h, m] = tm.split(':'); d.setHours(+h, +m, 0, 0); if (after && d.getTime() <= after) d.setDate(d.getDate() + 1); return d.getTime(); };
-let edT = null, acc = null, edA = null, edW = null, menu = false, edC = null, edP = null, SU = null;
+let edT = null, acc = null, edA = null, edW = null, menu = false, edC = null, edP = null, SU = null, vU = null, qA = '';
 const hh = t => new Date(t).toTimeString().slice(0, 5);
 const TIPOS = ['Día libre', 'Feriado trabajado', 'Horas extra', 'Bono', 'Descuento'];
 function resumen(w, mk) {
@@ -68,8 +69,8 @@ const sum = a => a.reduce((s, g) => s + g.m, 0);
 const EMAILJS = { on: false, service: '', template: '', key: '' };
 
 async function sendEmail(u, r) {
-  if (EMAILJS.on && window.emailjs) return emailjs.send(EMAILJS.service, EMAILJS.template, { to_email: u.mail, to_name: u.nombre, total: r.total, code: r.code }, EMAILJS.key);
-  return 'simulado';
+  if (!EMAIL || !u.mail) return 'pendiente'; const c = cond(r.cid);
+  try { const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ service_id: EMAIL.service, template_id: EMAIL.template, user_id: EMAIL.key, template_params: { to_email: u.mail, to_name: u.nombre, subject: `Recibo de condominio ${r.mes} - ${c.nombre}`, message: reciboTexto(r), reply_to: c.mail || '' } }) }); return res.ok ? 'enviado' : 'error'; } catch (e) { return 'error'; }
 }
 const cargaLogo = f => { const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 320 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); cond(U.cid).logo = cv.toDataURL('image/png'); done(); flash('Logo guardado'); }; im.src = fr.result; }; fr.readAsDataURL(f); };
 async function bajar(nombre, dataUrl) {
@@ -124,7 +125,7 @@ function calc(cid) {
 }
 const paid = r => sum(S.pagos.filter(p => p.rid === r.id && p.estado === 'Aprobado'));
 const stat = r => { const p = paid(r); return p >= r.total - .005 ? 'Pagado' : new Date(r.venc) < new Date() ? 'Mora' : p > 0 ? 'Abonado' : 'Pendiente'; };
-const COL = { Activo: 'bg-green-100 text-green-700', Gracia: 'bg-yellow-100 text-yellow-700', Suspendido: 'bg-red-100 text-red-700', 'En turno': 'bg-green-100 text-green-700', 'Fuera de turno': 'bg-gray-200 text-gray-700', Completado: 'bg-green-100 text-green-700', Autorizada: 'bg-green-100 text-green-700', Rechazada: 'bg-red-100 text-red-700', Pendiente: 'bg-yellow-100 text-yellow-700', Activa: 'bg-yellow-100 text-yellow-700', Finalizada: 'bg-green-100 text-green-700', 'En curso': 'bg-yellow-100 text-yellow-700', 'Sin cierre': 'bg-red-100 text-red-700', Revisar: 'bg-red-100 text-red-700', Correcto: 'bg-green-100 text-green-700', Editado: 'bg-blue-100 text-blue-700', Manual: 'bg-gray-200 text-gray-700', Aprobada: 'bg-green-100 text-green-700', Rechazada: 'bg-red-100 text-red-700', Pagado: 'bg-green-100 text-green-700', Mora: 'bg-red-100 text-red-700', Abonado: 'bg-yellow-100 text-yellow-700', Pendiente: 'bg-gray-200 text-gray-700' };
+const COL = { Abierto: 'bg-yellow-100 text-yellow-700', 'En proceso': 'bg-blue-100 text-blue-700', Resuelto: 'bg-green-100 text-green-700', Cerrado: 'bg-gray-200 text-gray-700', Abierta: 'bg-green-100 text-green-700', Cerrada: 'bg-gray-200 text-gray-700', Activo: 'bg-green-100 text-green-700', Gracia: 'bg-yellow-100 text-yellow-700', Suspendido: 'bg-red-100 text-red-700', 'En turno': 'bg-green-100 text-green-700', 'Fuera de turno': 'bg-gray-200 text-gray-700', Completado: 'bg-green-100 text-green-700', Autorizada: 'bg-green-100 text-green-700', Rechazada: 'bg-red-100 text-red-700', Pendiente: 'bg-yellow-100 text-yellow-700', Activa: 'bg-yellow-100 text-yellow-700', Finalizada: 'bg-green-100 text-green-700', 'En curso': 'bg-yellow-100 text-yellow-700', 'Sin cierre': 'bg-red-100 text-red-700', Revisar: 'bg-red-100 text-red-700', Correcto: 'bg-green-100 text-green-700', Editado: 'bg-blue-100 text-blue-700', Manual: 'bg-gray-200 text-gray-700', Aprobada: 'bg-green-100 text-green-700', Rechazada: 'bg-red-100 text-red-700', Pagado: 'bg-green-100 text-green-700', Mora: 'bg-red-100 text-red-700', Abonado: 'bg-yellow-100 text-yellow-700', Pendiente: 'bg-gray-200 text-gray-700' };
 const badge = s => `<span class="chip ${COL[s] || 'bg-gray-100 text-gray-700'}">${s}</span>`;
 
 const btn = (a, t, x = '', cls = 'btn-main') => `<button data-a="${a}" data-x="${esc(x)}" class="btn ${/bg-gray/.test(cls) ? 'btn-sec' : cls}">${t}</button>`;
@@ -135,9 +136,9 @@ const h2 = t => `<div class="ttl">${t}</div>`;
 
 const TABS = {
   super: [['dash', 'Panel', 'chart'], ['ed', 'Propiedades', 'building'], ['cobros', 'Cobros', 'coins'], ['perfil', 'Perfil', 'sliders']],
-  adm: [['est', 'Estado', 'activity'], ['nov', 'Novedades', 'bell'], ['apt', 'Unidades', 'home'], ['gas', 'Gastos', 'wallet'], ['caja', 'Caja', 'coins'], ['hist', 'Historial', 'file'], ['pag', 'Pagos', 'check'], ['per', 'Personal', 'users'], ['hoja', 'Horarios', 'clock'], ['areas', 'Áreas', 'calendar'], ['bz', 'Buzón', 'message'], ['perfil', 'Ajustes', 'sliders']],
-  inq: [['res', 'Resumen', 'clipboard'], ['cta', 'Cuenta', 'file'], ['pagar', 'Pagar', 'card'], ['port', 'Portería', 'door'], ['nov', 'Novedades', 'bell'], ['areas', 'Áreas', 'calendar'], ['turno', 'Personal', 'users'], ['bz', 'Buzón', 'message'], ['perfil', 'Perfil', 'sliders']],
-  trab: [['main', 'Turno', 'clock'], ['port', 'Portería', 'door'], ['nov', 'Novedades', 'bell'], ['msg', 'Mensajes', 'message'], ['perfil', 'Perfil', 'sliders']]
+  adm: [['est', 'Estado', 'activity'], ['nov', 'Novedades', 'bell'], ['tick', 'Mantenimiento', 'tools'], ['votos', 'Votaciones', 'vote'], ['apt', 'Unidades', 'home'], ['accesos', 'Accesos', 'lock'], ['gas', 'Gastos', 'wallet'], ['caja', 'Caja', 'coins'], ['pag', 'Pagos', 'check'], ['hist', 'Historial', 'file'], ['per', 'Personal', 'users'], ['hoja', 'Horarios', 'clock'], ['areas', 'Áreas', 'calendar'], ['dir', 'Directorio', 'book'], ['bz', 'Buzón', 'message'], ['perfil', 'Ajustes', 'sliders']],
+  inq: [['res', 'Resumen', 'clipboard'], ['cta', 'Cuenta', 'file'], ['pagar', 'Pagar', 'card'], ['port', 'Portería', 'door'], ['nov', 'Novedades', 'bell'], ['tick', 'Mantenimiento', 'tools'], ['votos', 'Votaciones', 'vote'], ['areas', 'Áreas', 'calendar'], ['dir', 'Directorio', 'book'], ['turno', 'Personal', 'users'], ['bz', 'Buzón', 'message'], ['perfil', 'Perfil', 'sliders']],
+  trab: [['main', 'Turno', 'clock'], ['port', 'Portería', 'door'], ['nov', 'Novedades', 'bell'], ['tick', 'Mantenimiento', 'tools'], ['msg', 'Mensajes', 'message'], ['perfil', 'Perfil', 'sliders']]
 };
 const V = { super: {}, adm: {}, inq: {}, trab: {} };
 const lum = h => { const n = parseInt(h.slice(1), 16); return .299 * (n >> 16) + .587 * ((n >> 8) & 255) + .114 * (n & 255); };
@@ -151,14 +152,14 @@ const perfil = () => card(h2(' Mis colores') + `<div class="text-xs text-gray-50
   + `<div class="text-xs text-gray-500 mb-1">Color de fondo</div><div class="flex gap-2 flex-wrap items-center mb-4">${sw('bgc', ['#f3f4f6', '#fff7ed', '#ecfdf5', '#eff6ff', '#fdf2f8', '#fefce8'])}<input id="pb" type="color" value="${U.bg || '#f3f4f6'}" class="w-10 h-10 rounded-full"></div>` + btn('colReset', 'Restablecer colores', '', 'bg-gray-600'))
   + card(`<div class="text-sm"> ${esc(U.nombre)} · usuario ${esc(U.user)}</div>`) + card(h2('Cambiar mi clave') + inp('np', 'Nueva clave (mínimo 4 caracteres)', 'password') + btn('cambiarClave', 'Guardar clave'));
 ['super', 'adm', 'inq', 'trab'].forEach(r => V[r].perfil = perfil);
-const nun = () => U && U.rol === 'adm' ? S.notifs.filter(n => n.cid === U.cid && !n.leida).length : 0;
+const nun = () => U && U.rol === 'adm' ? S.notifs.filter(n => n.cid === U.cid && !n.leida && !n.uid).length : 0;
 let visto = null, pend = false;
-const entrar = () => { render(); const p = U.rol === 'inq' ? S.port.filter(x => x.uid === U.id && x.estado === 'Pendiente').length : 0; if (nun()) flash(` ${nun()} aviso(s) nuevo(s)`); else if (p) flash(`Tienes ${p} aviso(s) de portería`); };
+const entrar = () => { render(); const p = (U.rol === 'inq' ? S.port.filter(x => x.uid === U.id && x.estado === 'Pendiente').length : 0) + S.notifs.filter(n => n.uid === U.id && !n.leida).length; if (nun()) flash(` ${nun()} aviso(s) nuevo(s)`); else if (p) flash(`Tienes ${p} aviso(s) de portería`); };
 async function avisoLocal(t, b) { const P = window.Capacitor?.Plugins?.LocalNotifications; if (!P) return; try { await P.schedule({ notifications: [{ id: Math.floor(Math.random() * 2e9), title: t, body: b }] }); } catch (e) {} }
 async function permisoNotif() { try { await window.Capacitor?.Plugins?.LocalNotifications?.requestPermissions(); } catch (e) {} }
 function hookNuevos() { if (!U) return;
-  const m = U.rol === 'inq' ? S.port.filter(x => x.uid === U.id && x.estado === 'Pendiente').map(x => [x.id, `Portería: ${x.tipo}${x.nombre ? ' (' + x.nombre + ')' : ''} en espera`])
-    : U.rol === 'adm' ? S.notifs.filter(n => n.cid === U.cid && !n.leida).map(n => [n.id, n.texto]) : [];
+  const m = S.notifs.filter(n => n.uid === U.id && !n.leida).map(n => [n.id, n.texto]).concat(U.rol === 'inq' ? S.port.filter(x => x.uid === U.id && x.estado === 'Pendiente').map(x => [x.id, `Portería: ${x.tipo}${x.nombre ? ' (' + x.nombre + ')' : ''} en espera`])
+    : U.rol === 'adm' ? S.notifs.filter(n => n.cid === U.cid && !n.leida && !n.uid).map(n => [n.id, n.texto]) : []);
   if (!visto) { visto = new Set(m.map(x => x[0])); return; }
   m.filter(x => !visto.has(x[0])).forEach(([id, t]) => { visto.add(id); flash(t); avisoLocal('CondoControl', t); }); }
 const onRemote = () => { hookNuevos(); if (!U) return; const f = document.activeElement; if (f && /INPUT|TEXTAREA|SELECT/.test(f.tagName)) { pend = true; return; } render(); };
@@ -170,8 +171,8 @@ function atras() { if (menu) menu = false; else if (acc) acc = null; else if (S.
 let cent = false; const armar = () => { if (!AppP && !cent) { history.pushState({ c: 1 }, '', '#app'); cent = true; } };
 if (AppP?.addListener) AppP.addListener('backButton', () => { if (hayAtras()) atras(); else AppP.exitApp?.(); });
 addEventListener('popstate', () => { cent = false; if (hayAtras()) { atras(); armar(); } });
-const cloudReady = ONLINE ? initCloud(seed).catch(() => flash('Sin conexión con la nube')) : null;
-V.adm.est = () => { const c = cond(U.cid), nt = S.notifs.filter(n => n.cid === c.id && !n.leida);
+const cloudReady = ONLINE ? initCloud(DEMO ? seed : null).then(h => { falta = !h; if (!U) render(); }).catch(() => flash('Sin conexión con la nube')) : null;
+V.adm.est = () => { const c = cond(U.cid), nt = S.notifs.filter(n => n.cid === c.id && !n.leida && !n.uid);
   const st = u => { const rs = S.recibos.filter(r => r.uid === u.id), pend = S.pagos.some(p => p.uid === u.id && p.estado === 'Pendiente'),
       deuda = sum(rs.map(r => ({ m: Math.max(0, r.total - paid(r)) })));
     if (pend) return ['Por verificar', 'bg-yellow-100 border-yellow-500', deuda];
@@ -187,12 +188,12 @@ V.super.dash = () => { const c = S.condos, act = c.filter(x => estEf(x) !== 'Sus
   const prox = c.filter(x => diasPara(x) <= 30).sort((a, z) => diasPara(a) - diasPara(z)), fila = (a, b) => `<div class="flex justify-between text-sm py-1 border-t"><span>${a}</span><b>${b}</b></div>`;
   return `<div class="grid grid-cols-2 gap-2">${[['Propiedades', c.length], ['Activas', act.length], ['Vencen en 30 días', prox.filter(x => diasPara(x) >= 0).length], ['Vencidas o suspendidas', c.filter(x => diasPara(x) < 0 || estEf(x) === 'Suspendido').length]]
     .map(([a, b]) => card(`<div class="text-xs text-gray-500">${a}</div><div class="text-2xl font-bold">${b}</div>`)).join('')}</div>`
-  + card(h2('Ingresos por suscripciones') + fila('Cobrado este mes', sumMon(S.subs.filter(x => x.fecha.slice(0, 7) === mk).map(mm))) + fila('Cobrado este año', sumMon(S.subs.filter(x => x.fecha.slice(0, 4) === yr).map(mm))) + fila('Ingreso mensual estimado', sumMon(act.map(x => ({ mon: monedaC(x), m: precioMes(x) })))))
+  + card(h2('Ingresos por suscripciones') + fila('Cobrado este mes', sumMon(S.subs.filter(x => x.fecha.slice(0, 7) === mk).map(mm))) + fila('Cobrado este año', sumMon(S.subs.filter(x => x.fecha.slice(0, 4) === yr).map(mm))) + fila('Ingreso mensual estimado', sumMon(act.filter(x => !x.prueba).map(x => ({ mon: monedaC(x), m: precioMes(x) })))))
   + card(h2('Próximos vencimientos') + (prox.map(x => `<div class="py-2 border-t"><div class="flex justify-between items-center"><b class="text-sm">${esc(x.nombre)}</b>${badge(estEf(x))}</div><div class="text-xs ${diasPara(x) < 0 ? 'text-red-600' : 'text-gray-500'}">${diasPara(x) >= 0 ? 'Vence ' + x.venc + ' (en ' + diasPara(x) + ' día(s))' : 'Venció el ' + x.venc + ' (hace ' + (-diasPara(x)) + ' día(s))'}</div><div class="flex gap-2 mt-1">${btn('payC', 'Registrar pago', x.id)}${remBtn(x)}</div></div>`).join('') || '<div class="text-sm text-gray-500">Nada por vencer en los próximos 30 días</div>'))
   + h2('Estado de cuentas por propiedad') + c.map(x => card(`<div class="font-semibold">${esc(x.nombre)}</div><div class="text-xs text-gray-500">${x.tipo || 'Edificio'} · ${estEf(x)}</div>` + resumenCta(x))).join(''); };
 V.super.ed = () => S.condos.map(c => edC === c.id ? formC(c) : edP === c.id ? formP(c) : subCard(c)).join('')
-  + card(h2('Nueva propiedad') + inp('c_n', 'Nombre') + inp('c_d', 'Dirección') + sel('c_t', [['Edificio', 'Edificio'], ['Conjunto', 'Conjunto de casas / urbanización']]) + sel('c_m', MON)
-    + sel('c_p', Object.entries(PLANES).map(([k, p]) => [k, `${k} (${p.limite} unidades)`])) + sel('c_k', [['Mensual', 'Cobro mensual'], ['Anual', 'Cobro anual']]) + inp('c_r', 'Precio de la suscripción (vacío = precio del plan)', 'number') + inp('c_v', 'Vence el', 'date') + btn('newCondo', 'Crear propiedad'))
+  + card(h2('Nueva propiedad') + inp('c_n', 'Nombre') + inp('c_d', 'Dirección') + sel('c_t', [['Edificio', 'Edificio / condominio'], ['Conjunto', 'Urbanización / conjunto de casas']]) + sel('c_m', MON)
+    + sel('c_p', Object.entries(PLANES).map(([k, p]) => [k, `${k} (${p.limite} unidades · ${p.precio}/mes)`])) + sel('c_k', [['Mensual', 'Cobro mensual'], ['Anual', 'Cobro anual']]) + inp('c_r', 'Precio de la suscripción (vacío = precio del plan)', 'number') + inp('c_u', 'Número de unidades (apartamentos o casas; vacío = las del plan)', 'number') + sel('c_i', [['prueba', 'Prueba gratis de 30 días'], ['pago', 'Suscripción pagada']]) + inp('c_v', 'Vence el (solo si es suscripción pagada)', 'date') + btn('newCondo', 'Crear propiedad'))
   + card(h2('Asignar administrador') + sel('n_c', S.condos.map(c => [c.id, c.nombre])) + inp('n_u', 'Usuario') + inp('n_p', 'Clave') + inp('n_n', 'Nombre completo') + inp('n_t', 'WhatsApp (con código de país)') + btn('newAdmin', 'Crear administrador'));
 V.super.cobros = () => { const l = S.subs.slice().sort((a, z) => z.fecha.localeCompare(a.fecha)), por = {};
   l.forEach(x => { const k = x.fecha.slice(0, 7); (por[k] ||= []).push({ mon: x.mon, m: x.monto }); });
@@ -258,7 +259,7 @@ V.adm.areas = () => areasBase() + card(h2('Nueva área común') + inp('ar_n', 'N
 V.inq.areas = () => { const as = S.areas.filter(a => a.cid === U.cid);
   return areasBase() + (as.length ? card(h2('Reservar') + sel('rs_a', as.map(a => [a.id, a.nombre])) + inp('rs_f', 'Fecha', 'date') + inp('rs_d', 'Desde', 'time') + inp('rs_h', 'Hasta', 'time') + btn('reservar', 'Solicitar reserva')) : '')
     + h2('Mis reservas') + (S.reservas.filter(r => r.uid === U.id).map(r => resCard(r, false)).join('') || card('Aún no tienes reservas')); };
-const baseWeb = () => { let w = WEB || ''; if (!w && /^https?:/.test(location.protocol) && !/localhost|127\.0\.0\.1/.test(location.hostname)) w = location.origin + location.pathname.replace(/(vecinos\/|personal\/|admin\/|master\/)?(index\.html)?$/, ''); return w ? w.replace(/\/?$/, '/') : ''; };
+const baseWeb = () => { let w = WEB || ''; if (!w && /^https?:/.test(location.protocol) && !/localhost|127\.0\.0\.1/.test(location.hostname)) w = location.origin + location.pathname.replace(/(vecinos\/|personal\/|admin\/|master\/|acceso\/)?(index\.html)?$/, ''); return w ? w.replace(/\/?$/, '/') : ''; };
 const accesoMsg = (u, c) => { const w = baseWeb(), ruta = u.rol === 'inq' ? 'vecinos/' : 'admin/';
   return `Hola ${u.nombre.split(' ')[0]}, ya tienes acceso a ${c.nombre} en CondoControl.\n\nEntra sin instalar nada:\n${w ? w + ruta + '?u=' + encodeURIComponent(u.user) : '(tu administrador te enviará el enlace)'}\n\nUsuario: ${u.user}\nClave: ${u.pass}\n\nPuedes cambiar tu clave en la pestaña Perfil.`; };
 const accesoBtn = (u, c) => `<a target="_blank" href="https://wa.me/${(u.tel || '').replace(/\D/g, '')}?text=${encodeURIComponent(accesoMsg(u, c))}" class="btn btn-main" style="text-decoration:none">${ic('message', 16)} Enviar acceso por WhatsApp</a>`;
@@ -297,7 +298,7 @@ V.adm.hist = () => { const c = cond(U.cid), mk = S.hmes || mkey(Date.now()), ms 
     + tb.map(f => `<div class="grid grid-cols-4 gap-1 text-xs py-1 border-t"><span>${mesLabel(f.m).slice(0, 3)} ${f.m.slice(2, 4)}</span><span class="text-right">${f.fac.toFixed(0)}</span><span class="text-right">${f.cob.toFixed(0)}</span><span class="text-right">${f.gas.toFixed(0)}</span></div>`).join('')
     + `<div class="grid grid-cols-4 gap-1 text-xs py-1 border-t font-bold"><span>Total</span><span class="text-right">${sm(tb, f => f.fac).toFixed(0)}</span><span class="text-right">${sm(tb, f => f.cob).toFixed(0)}</span><span class="text-right">${sm(tb, f => f.gas).toFixed(0)}</span></div><div class="text-xs text-gray-500 mt-1">Montos en ${c.moneda}</div>`)
   + card(`<div class="text-xs text-gray-500 mb-1">Ver recibos y gastos de</div><select id="hmes" class="field" style="margin:0">${ms.map(m => `<option value="${m}" ${m === mk ? 'selected' : ''}>${mesLabel(m)}</option>`).join('')}</select>`)
-  + card(h2('Recibos de ' + mesLabel(mk)) + (rs.map(r => { const u = usr(r.uid); return `<div class="flex justify-between items-center py-2 border-t text-sm"><div><b>${UL(c)} ${esc(u?.apto)}</b> ${esc(u?.nombre)}<div class="text-xs text-gray-500">${$$(r.total, c.moneda)} · pagado ${$$(paid(r), c.moneda)}</div></div><div class="flex items-center gap-2">${badge(stat(r))}${btn('ver', 'Ver', r.code, 'bg-gray-700')}</div></div>`; }).join('') || '<div class="text-sm text-gray-500">No hay recibos en este mes</div>'))
+  + card(h2('Recibos de ' + mesLabel(mk)) + (rs.map(r => { const u = usr(r.uid); return `<div class="flex justify-between items-center py-2 border-t text-sm"><div><b>${UL(c)} ${esc(u?.apto)}</b> ${esc(u?.nombre)}<div class="text-xs text-gray-500">${$$(r.total, c.moneda)} · pagado ${$$(paid(r), c.moneda)}</div></div><div class="flex items-center gap-2">${badge(stat(r))}${btn('ver', 'Ver', r.code, 'bg-gray-700')}</div></div><div class="flex gap-2 pb-2 flex-wrap">${envBtns(r, c)}</div>`; }).join('') || '<div class="text-sm text-gray-500">No hay recibos en este mes</div>'))
   + card(h2('Gastos de ' + mesLabel(mk)) + (Object.entries(gcat).map(([k, m]) => `<div class="flex justify-between text-sm py-1"><span>${esc(k)}</span><b>${$$(m, c.moneda)}</b></div>`).join('') || '<div class="text-sm text-gray-500">Sin gastos cerrados en este mes</div>')); };
 const gr = c => c.gracia ?? 7;
 const addMes = (d, n) => { const x = new Date(d + 'T12:00'); x.setMonth(x.getMonth() + n); return x.toISOString().slice(0, 10); };
@@ -313,8 +314,8 @@ const remBtn = c => { const a = S.users.find(u => u.rol === 'adm' && u.cid === c
   return `<a target="_blank" href="https://wa.me/${((a && a.tel) || c.tel || '').replace(/\D/g, '')}?text=${encodeURIComponent(m)}" class="btn btn-sec" style="text-decoration:none">${ic('message', 16)} Recordar</a>`; };
 const formC = c => { const l = (t, h) => `<label class="text-xs text-gray-600">${t}</label>${h}`, o = (arr, cur) => arr.map(([k, t]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t}</option>`).join('');
   return card(h2('Plan y datos de ' + esc(c.nombre)) + l('Nombre', `<input id="ec_n" class="field" value="${esc(c.nombre)}">`) + l('Dirección', `<input id="ec_d" class="field" value="${esc(c.dir || '')}">`)
-    + l('Tipo', `<select id="ec_t" class="field">${o([['Edificio', 'Edificio'], ['Conjunto', 'Conjunto de casas / urbanización']], c.tipo || 'Edificio')}</select>`)
-    + l('Plan', `<select id="ec_p" class="field">${o(Object.entries(PLANES).map(([k, p]) => [k, `${k} (${p.limite} unidades)`]), c.plan)}</select>`)
+    + l('Tipo', `<select id="ec_t" class="field">${o([['Edificio', 'Edificio / condominio'], ['Conjunto', 'Urbanización / conjunto de casas']], c.tipo || 'Edificio')}</select>`)
+    + l('Plan', `<select id="ec_p" class="field">${o(Object.entries(PLANES).map(([k, p]) => [k, `${k} (${p.limite} unidades · ${p.precio}/mes)`]), c.plan)}</select>`)
     + l('Límite de unidades', `<input id="ec_l" type="number" class="field" value="${c.limite}">`) + l('Ciclo de cobro', `<select id="ec_k" class="field">${o([['Mensual', 'Mensual'], ['Anual', 'Anual']], c.ciclo || 'Mensual')}</select>`)
     + l('Precio de la suscripción', `<input id="ec_r" type="number" step="any" class="field" value="${precioC(c)}">`) + l('Moneda de cobro', `<select id="ec_m" class="field">${o(MON.map(m => [m[0], m[1]]), monedaC(c))}</select>`)
     + l('Vence el', `<input id="ec_v" type="date" class="field" value="${c.venc}">`) + l('Días de gracia después de vencer', `<input id="ec_g" type="number" class="field" value="${gr(c)}">`)
@@ -323,11 +324,62 @@ const formP = c => { const ini = c.venc > day(0) ? c.venc : day(0), hasta = addM
   return card(h2('Registrar pago de ' + esc(c.nombre)) + `<div class="text-xs text-gray-500 mb-2">Cubre desde ${ini} hasta ${hasta} (${c.ciclo || 'Mensual'}).</div><label class="text-xs text-gray-600">Monto (${monedaC(c)})</label><input id="pg_m" type="number" step="any" class="field" value="${precioC(c)}">`
     + inp('pg_t', 'Método (transferencia, efectivo, Yape, Zelle...)') + inp('pg_n', 'Nota (opcional)') + `<div class="flex gap-2">${btn('payOk', 'Confirmar pago', c.id)}${btn('cancelC', 'Cancelar', '', 'bg-gray-700')}</div>`); };
 const subCard = c => { const adm = S.users.find(u => u.rol === 'adm' && u.cid === c.id), ef = estEf(c), d = diasPara(c), ult = S.subs.filter(x => x.cid === c.id).sort((a, z) => z.fecha.localeCompare(a.fecha)).slice(0, 3);
-  return card(`<div class="flex justify-between items-start gap-2"><div><b>${esc(c.nombre)}</b><div class="text-xs text-gray-500">${c.tipo || 'Edificio'} · ${esc(c.dir || '')} · ${c.moneda}${adm ? ' · Admin: ' + esc(adm.nombre) : ' · sin administrador'}</div></div>${badge(ef)}</div>
-    <div class="text-sm mt-1">Plan ${c.plan} · ${c.ciclo || 'Mensual'} · ${monedaC(c)} ${precioC(c).toFixed(2)} · ${apts(c.id).length}/${c.limite} unidades</div>
+  return card(`<div class="flex justify-between items-start gap-2"><div data-a="verU" data-x="${c.id}" style="cursor:pointer"><b>${esc(c.nombre)}</b><div class="text-xs text-gray-500">${S.users.filter(u => u.cid === c.id).length} usuarios · ${c.tipo || 'Edificio'} · ${esc(c.dir || '')} · ${c.moneda}${adm ? ' · Admin: ' + esc(adm.nombre) : ' · sin administrador'}</div></div>${badge(ef)}</div>
+    <div class="text-sm mt-1">Plan ${c.plan}${c.prueba ? ' (prueba gratis)' : ''} · ${c.ciclo || 'Mensual'} · ${monedaC(c)} ${precioC(c).toFixed(2)} · ${apts(c.id).length}/${c.limite} unidades</div>
     <div class="text-xs ${d < 0 ? 'text-red-600' : 'text-gray-500'}">${d >= 0 ? 'Vence ' + c.venc + ' (en ' + d + ' día(s))' : 'Venció el ' + c.venc + ' (hace ' + (-d) + ' día(s))'}</div>${resumenCta(c)}
     ${ult.map(x => `<div class="text-xs text-gray-500">Pagó ${x.mon} ${x.monto.toFixed(2)} el ${x.fecha} · cubre hasta ${x.hasta}</div>`).join('')}
-    <div class="flex gap-2 flex-wrap mt-2">${btn('payC', 'Registrar pago', c.id)}${btn('editC', ic('edit', 14) + ' Plan', c.id, 'bg-gray-700')}${remBtn(c)}${btn('verComo', 'Ver como admin', c.id, 'bg-gray-700')}${btn('prorC', 'Prórroga 7 días', c.id, 'bg-gray-700')}${btn('toggleC', c.estado === 'Suspendido' ? 'Reactivar' : 'Suspender', c.id, c.estado === 'Suspendido' ? 'bg-green-600' : 'bg-gray-700')}${btn('delC', ic('x', 14), c.id, 'bg-red-600')}</div>`); };
+    <div class="flex gap-2 items-center mt-2"><input id="uq${c.id}" type="number" class="field" style="width:130px;margin:0" placeholder="Unidades: ${c.limite}">${btn('setU', 'Cambiar unidades', c.id, 'bg-gray-700')}</div><div class="flex gap-2 flex-wrap mt-2">${btn('verU', ic('lock', 14) + ' Usuarios y claves', c.id, 'bg-gray-700')}${btn('payC', 'Registrar pago', c.id)}${btn('editC', ic('edit', 14) + ' Plan', c.id, 'bg-gray-700')}${remBtn(c)}${btn('verComo', 'Ver como admin', c.id, 'bg-gray-700')}${btn('prorC', 'Prórroga 7 días', c.id, 'bg-gray-700')}${btn('toggleC', c.estado === 'Suspendido' ? 'Reactivar' : 'Suspender', c.id, c.estado === 'Suspendido' ? 'bg-green-600' : 'bg-gray-700')}${btn('delC', ic('x', 14), c.id, 'bg-red-600')}</div>${vU === c.id ? listaAccesos(c, true) : ''}`); };
+const reciboTexto = r => { const u = usr(r.uid), c = cond(r.cid), md = c.medios || [], pen = Math.max(0, r.total - paid(r)), w = baseWeb();
+  return [`*RECIBO DE CONDOMINIO*`, c.nombre, `${UL(c)} ${u.apto} · ${u.nombre}`, `Período: ${r.mes}${r.emi ? ' · Emitido: ' + r.emi : ''} · Vence: ${r.venc}`, '', ...lineas(r).map(([a, b]) => `${a}: ${$$(b, c.moneda)}`), '', `*TOTAL: ${$$(r.total, c.moneda)}*`,
+    ...(pen > 0 && md.length ? ['', 'Datos para pagar:', ...md.map(m => `${m.nombre}: ${m.dato}${m.titular ? ' (' + m.titular + ')' : ''}`)] : []), '', `Código: ${r.code}`, w ? `Ver y descargar tu recibo: ${w}vecinos/?u=${encodeURIComponent(u.user)}` : ''].join('\n'); };
+const envBtns = (r, c) => { const u = usr(r.uid), t = reciboTexto(r);
+  return `<a target="_blank" href="https://wa.me/${(u.tel || '').replace(/\D/g, '')}?text=${encodeURIComponent(t)}" class="btn btn-main" style="text-decoration:none;background:#16a34a">WhatsApp</a>` + (u.mail ? `<a href="mailto:${esc(u.mail)}?subject=${encodeURIComponent('Recibo de condominio ' + r.mes + ' - ' + c.nombre)}&body=${encodeURIComponent(t)}" class="btn btn-sec" style="text-decoration:none">Correo</a>` : ''); };
+const envioCard = (c, ci) => card(h2('Envío de recibos') + '<div class="text-xs text-gray-500 mb-2">Ya están publicados en la app de cada vecino. Envíalos también por WhatsApp o correo.</div>' + (EMAIL ? btn('mailAll', 'Enviar correo a todos') : '')
+  + ci.map(id => { const r = S.recibos.find(x => x.id === id); if (!r) return ''; const u = usr(r.uid); return `<div class="py-2 border-t"><div class="flex justify-between text-sm"><b>${UL(c)} ${esc(u.apto)} · ${esc(u.nombre)}</b><span>${$$(r.total, c.moneda)}</span></div><div class="text-xs text-gray-500 mb-1">App: publicado · Correo: ${esc(r.env?.mail || 'pendiente')}${u.mail ? '' : ' (sin correo registrado)'}</div><div class="flex gap-2 flex-wrap">${envBtns(r, c)}${EMAIL && u.mail ? btn('mailOne', 'Enviar correo', r.id, 'bg-gray-700') : ''}</div></div>`; }).join(''));
+const comprime = (f, max, cb) => { const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); cb(cv.toDataURL('image/jpeg', .65)); }; im.src = fr.result; }; fr.readAsDataURL(f); };
+const TKE = ['Abierto', 'En proceso', 'Resuelto', 'Cerrado'], TKC = ['Plomería', 'Electricidad', 'Ascensor', 'Portón o acceso', 'Limpieza', 'Áreas comunes', 'Seguridad', 'Otro'], TKP = { Alta: 'bg-red-100 text-red-700', Media: 'bg-yellow-100 text-yellow-700', Baja: 'bg-gray-200 text-gray-700' };
+const tkn = t => 'T-' + String(t.n).padStart(3, '0');
+const asigNom = t => !t.asig ? 'Sin asignar' : t.asig.startsWith('w:') ? (usr(t.asig.slice(2))?.nombre || 'Trabajador') : (S.prov.find(p => p.id === t.asig.slice(2))?.nombre || 'Proveedor');
+const tickCard = t => { const c = cond(t.cid), u = t.uid ? usr(t.uid) : null, adm = U.rol === 'adm', mio = U.rol === 'trab' && t.asig === 'w:' + U.id, dueno = t.por === U.id, prov = t.asig.startsWith('p:') ? S.prov.find(p => p.id === t.asig.slice(2)) : null;
+  const opts = [['', 'Sin asignar'], ...trabs(c.id).map(w => ['w:' + w.id, `${w.nombre} (${w.cargo})`]), ...S.prov.filter(p => p.cid === c.id).map(p => ['p:' + p.id, `${p.nombre} · ${p.oficio}`])];
+  const wa = prov ? `https://wa.me/${(prov.tel || '').replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${prov.nombre}, necesitamos tu servicio en ${c.nombre}${u ? ' (' + UL(c) + ' ' + u.apto + ')' : ' (área común)'}: ${t.cat}. ${t.desc}`)}` : '';
+  return card(`<div class="flex justify-between items-start gap-2"><div><b>${tkn(t)} · ${esc(t.cat)}</b><div class="text-xs text-gray-500">${u ? UL(c) + ' ' + esc(u.apto) : 'Área común'} · ${new Date(t.ts).toLocaleDateString('es')} · ${esc(usr(t.por)?.nombre || '')}</div></div><div class="flex flex-col items-end gap-1"><span class="chip ${TKP[t.prio] || ''}">${t.prio}</span>${badge(t.estado)}</div></div>
+    <div class="text-sm mt-2">${esc(t.desc)}</div>${t.foto ? `<img src="${t.foto}" class="w-full rounded-lg my-2" style="max-height:220px;object-fit:cover">` : ''}
+    <div class="text-xs text-gray-500">Asignado a: ${esc(asigNom(t))}</div>${(t.hist || []).slice(-3).map(h => `<div class="text-xs text-gray-400">${new Date(h.ts).toLocaleDateString('es')} · ${esc(h.txt)}</div>`).join('')}
+    ${adm ? `<div class="mt-2"><select id="ts_e${t.id}" class="field" style="margin-bottom:6px">${TKE.map(e => `<option ${e === t.estado ? 'selected' : ''}>${e}</option>`).join('')}</select><select id="ts_a${t.id}" class="field" style="margin-bottom:6px">${opts.map(([k, l]) => `<option value="${k}" ${k === t.asig ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><input id="ts_n${t.id}" class="field" placeholder="Nota (opcional)"><div class="flex gap-2 flex-wrap">${btn('tkSave', 'Guardar', t.id)}${prov ? `<a target="_blank" href="${wa}" class="btn btn-sec" style="text-decoration:none">Avisar al proveedor</a>` : ''}${btn('tkDel', ic('x', 14), t.id, 'bg-red-600')}</div></div>`
+      : mio && ['Abierto', 'En proceso'].includes(t.estado) ? `<div class="flex gap-2 mt-2">${t.estado === 'Abierto' ? btn('tkEst', 'En proceso', t.id + '|En proceso', 'bg-gray-700') : ''}${btn('tkEst', 'Marcar resuelto', t.id + '|Resuelto')}</div>`
+      : dueno && t.estado === 'Resuelto' ? `<div class="flex gap-2 mt-2">${btn('tkEst', 'Confirmar y cerrar', t.id + '|Cerrado')}${btn('tkEst', 'Reabrir', t.id + '|Abierto', 'bg-gray-700')}</div>` : ''}`); };
+const tickView = () => { const c = cond(U.cid), us = apts(c.id), rol = U.rol;
+  const l = S.tickets.filter(t => t.cid === c.id && (rol !== 'inq' || t.por === U.id || t.uid === U.id)).sort((a, z) => TKE.indexOf(a.estado) - TKE.indexOf(z.estado) || z.ts - a.ts).slice(0, 40);
+  return card(h2('Nuevo ticket de mantenimiento') + sel('tk_c', TKC.map(x => [x, x])) + sel('tk_p', ['Baja', 'Media', 'Alta'].map(x => [x, x]))
+    + (rol === 'inq' ? sel('tk_u', [['mi', 'Mi ' + (c.tipo === 'Conjunto' ? 'casa' : 'apartamento')], ['comun', 'Área común']]) : sel('tk_u', [['', 'Área común'], ...us.map(u => [u.id, `${UL(c)} ${u.apto} · ${u.nombre}`])]))
+    + '<textarea id="tk_d" class="field" placeholder="Describe el problema"></textarea><label class="text-xs text-gray-600">Foto (opcional)</label><input id="tk_f" type="file" accept="image/*" class="text-sm w-full mb-2">' + btn('tkAdd', 'Crear ticket'))
+    + (l.map(tickCard).join('') || card('Sin tickets por ahora')); };
+['adm', 'inq', 'trab'].forEach(r => V[r].tick = tickView);
+const OFICIOS = ['Plomero', 'Electricista', 'Cerrajero', 'Técnico de ascensor', 'Técnico de portón', 'Aire acondicionado', 'Pintor', 'Fumigación', 'Jardinería', 'Vidriería', 'Otro'];
+const dirView = () => { const c = cond(U.cid), adm = U.rol === 'adm', l = S.prov.filter(p => p.cid === c.id).sort((a, z) => a.oficio.localeCompare(z.oficio) || a.nombre.localeCompare(z.nombre));
+  return (adm ? card(h2('Agregar proveedor') + inp('pv_n', 'Nombre o empresa') + inp('pv_o', 'Oficio (toca para ver sugerencias)').replace('<input', '<input list="oflist"') + `<datalist id="oflist">${OFICIOS.map(x => `<option value="${x}">`).join('')}</datalist>` + inp('pv_t', 'Teléfono o WhatsApp (con código de país)') + inp('pv_x', 'Horario o nota (opcional)') + btn('pvAdd', 'Agregar')) : '')
+    + (l.map(p => card(`<div class="flex justify-between items-start gap-2"><div><b>${esc(p.nombre)}</b><div class="text-xs text-gray-500">${esc(p.oficio)}${p.nota ? ' · ' + esc(p.nota) : ''}</div><div class="text-sm">${esc(p.tel)}</div></div>${adm ? btn('pvDel', ic('x', 14), p.id, 'bg-red-600') : ''}</div><div class="flex gap-2 mt-2"><a href="tel:${esc(p.tel.replace(/[^\d+]/g, ''))}" class="btn btn-sec" style="text-decoration:none">Llamar</a><a target="_blank" href="https://wa.me/${p.tel.replace(/\D/g, '')}" class="btn btn-main" style="text-decoration:none;background:#16a34a">WhatsApp</a></div>`)).join('') || card('Aún no hay proveedores en el directorio')); };
+['adm', 'inq'].forEach(r => V[r].dir = dirView);
+const estV = p => p.estado === 'Cerrada' || (p.cierre && p.cierre < day(0)) ? 'Cerrada' : 'Abierta';
+const resV = p => { const us = apts(p.cid), w = u => p.pond === 'alicuota' ? W[u.pisos] : 1, su = S.sufragios.filter(x => x.pid === p.id && usr(x.uid)), n = p.opciones.map((t, i) => sm(su.filter(x => x.op === i), x => w(usr(x.uid)))), vot = sm(su, x => w(usr(x.uid)));
+  return { filas: p.opciones.map((t, i) => ({ t, n: n[i], pct: vot ? n[i] / vot * 100 : 0 })), vv: su.length, uni: us.length }; };
+const barras = r => r.filas.map(f => `<div class="mb-2"><div class="flex justify-between text-sm"><span>${esc(f.t)}</span><span>${f.n % 1 ? f.n.toFixed(1) : f.n} · ${f.pct.toFixed(0)}%</span></div><div class="rounded bg-gray-100" style="height:8px"><div class="rounded" style="height:8px;width:${f.pct.toFixed(0)}%;background:var(--c)"></div></div></div>`).join('');
+const votoCard = p => { const adm = U.rol === 'adm', e = estV(p), r = resV(p), mio = S.sufragios.find(x => x.pid === p.id && x.uid === U.id);
+  return card(`<div class="flex justify-between items-start gap-2"><b>${esc(p.titulo)}</b>${badge(e)}</div><div class="text-xs text-gray-500">${p.cierre ? 'Cierra el ' + p.cierre + ' · ' : ''}${p.pond === 'alicuota' ? 'Voto ponderado por alícuota' : 'Un voto por unidad'}</div>${p.desc ? `<div class="text-sm mt-1">${esc(p.desc)}</div>` : ''}
+    <div class="mt-2">${adm || e === 'Cerrada' ? barras(r) + `<div class="text-xs text-gray-500">Participación: ${r.vv} de ${r.uni} unidades</div>` : `<div class="text-xs text-gray-500 mb-1">${mio ? 'Tu voto: ' + esc(p.opciones[mio.op]) + '. Puedes cambiarlo hasta que cierre.' : 'Elige tu voto:'}</div>${p.opciones.map((o, i) => btn('votar', esc(o), p.id + '|' + i, mio && mio.op === i ? 'btn-main' : 'bg-gray-700')).join(' ')}<div class="text-xs text-gray-500 mt-1">Los resultados se muestran al cerrar la votación.</div>`}</div>
+    ${adm ? `<div class="flex gap-2 mt-2">${e === 'Abierta' ? btn('cerrarV', 'Cerrar votación', p.id, 'bg-gray-700') : ''}${btn('delV', ic('x', 14), p.id, 'bg-red-600')}</div>` : ''}`); };
+V.adm.votos = () => card(h2('Nueva votación') + inp('vt_t', 'Título (ej. Reparación del portón)') + '<textarea id="vt_d" class="field" placeholder="Descripción o propuesta"></textarea>' + sel('vt_o', [['sino', 'A favor / En contra / Me abstengo'], ['otras', 'Mis propias opciones']]) + inp('vt_x', 'Mis opciones separadas por coma (solo si elegiste propias)') + inp('vt_c', 'Cierra el', 'date') + sel('vt_p', [['unidad', 'Un voto por unidad'], ['alicuota', 'Voto ponderado por alícuota']]) + btn('votoAdd', 'Crear votación'))
+  + (S.votaciones.filter(p => p.cid === U.cid).sort((a, z) => z.ts - a.ts).map(votoCard).join('') || card('Aún no hay votaciones'));
+V.inq.votos = () => S.votaciones.filter(p => p.cid === U.cid).sort((a, z) => z.ts - a.ts).map(votoCard).join('') || card('No hay votaciones por ahora');
+const rolTxt = u => u.rol === 'adm' ? 'Administrador' : u.rol === 'trab' ? 'Personal · ' + (u.cargo || '') : (UL(cond(u.cid)) + ' ' + (u.apto || ''));
+const accRow = (u, c) => `<div class="py-2 border-t"><div class="text-sm font-semibold">${esc(u.nombre)}</div><div class="text-xs text-gray-500">${esc(rolTxt(u))}${u.tel ? ' · ' + esc(u.tel) : ''}</div>
+  <div class="text-sm mt-1">Usuario: <b>${esc(u.user)}</b> · Clave: <b>${esc(u.pass || '(sin clave)')}</b></div>
+  <div class="flex gap-2 items-center flex-wrap mt-2"><input id="cn${u.id}" class="field" style="width:125px;margin:0" placeholder="Nueva clave">${btn('claveNueva', 'Cambiar clave', u.id, 'bg-gray-700')}${btn('copiar', 'Copiar', `Usuario: ${u.user}\nClave: ${u.pass}`, 'bg-gray-700')}${accesoBtn(u, c)}</div></div>`;
+const listaAccesos = (c, conAdm) => { const q = qA.toLowerCase(), ord = { adm: 0, trab: 1, inq: 2 };
+  const us = S.users.filter(u => u.cid === c.id && (conAdm || u.rol !== 'adm') && (!q || [u.nombre, u.user, u.apto, u.cargo].join(' ').toLowerCase().includes(q))).sort((a, z) => ord[a.rol] - ord[z.rol] || (a.nombre || '').localeCompare(z.nombre || ''));
+  return `<div class="mt-3 pt-2 border-t-2"><div class="ttl">Usuarios y claves (${us.length})</div><div class="text-xs text-gray-500 mb-2">Cuida esta información: quien la vea puede entrar como ese usuario.</div><input id="qa" class="field" placeholder="Buscar por nombre, usuario o apartamento" value="${esc(qA)}">${us.map(u => accRow(u, c)).join('') || '<div class="text-sm text-gray-500">No hay usuarios todavía</div>'}</div>`; };
+V.adm.accesos = () => { const c = cond(U.cid); return card(h2('Accesos de ' + esc(c.nombre)) + '<div class="text-xs text-gray-500">Aquí ves los usuarios y claves que creaste para el personal y los vecinos. Puedes copiarlos, reenviarlos por WhatsApp o asignar una clave nueva.</div>' + listaAccesos(c, false)); };
 const bal = cid => {
   const cob = sm(S.pagos.filter(p => p.cid === cid && p.estado === 'Aprobado'), p => p.m), cj = S.caja.filter(x => x.cid === cid);
   const ing = sm(cj.filter(x => x.tipo === 'Ingreso'), x => x.m), egr = sm(cj.filter(x => x.tipo === 'Egreso'), x => x.m);
@@ -358,10 +410,7 @@ V.adm.gas = () => { const c = cond(U.cid), ab = S.gastos.filter(g => g.cid === c
   + card(h2('Agregar gasto') + sel('g_k', CATS.map(x => [x, x])) + inp('g_d', 'Descripción (proveedor, mes, detalle...)') + inp('g_m', 'Monto', 'number') + sel('g_t', REP) + sel('g_p', [['0', 'Por pagar al proveedor'], ['1', 'Ya pagado']]) + inp('g_r', 'Referencia o factura (opcional)') + btn('addGasto', 'Registrar gasto')
     + '<div class="mt-2">' + btn('gastoTrab', ic('users', 16) + ' Traer pago del personal', '', 'bg-gray-700') + '</div><div class="text-xs text-gray-500 mt-1">Usa el mes elegido en Personal u Horarios.</div>')
   + card(h2('Reparto por unidad') + cal.map(x => `<div class="py-2 border-t"><div class="flex justify-between text-sm"><b>${UL(c)} ${esc(x.u.apto)} · ${esc(x.u.nombre)}</b><b>${$$(x.total, c.moneda)}</b></div><div class="text-xs text-gray-500">${Object.entries(x.det.reduce((g, d) => (g[d.c] = (g[d.c] || 0) + d.m, g), {})).map(([k, v]) => `${esc(k)} ${$$(v)}`).join(' · ') || 'Sin gastos'}</div></div>`).join('') + '<div class="mt-3">' + btn('cierre', 'Cerrar mes y enviar recibos', '', 'bg-green-600') + '</div>')
-  + (ci ? card(h2('Envío masivo') + ci.map(id => { const r = S.recibos.find(x => x.id === id), u = usr(r.uid);
-    const m = `Hola ${u.nombre}, tu recibo de ${r.mes} (${UL(c)} ${u.apto}) es ${$$(r.total, c.moneda)}. Código ${r.code}. Ver: ${location.origin}/#recibo=${r.code}`;
-    return `<div class="text-sm border-b py-2"><b>${UL(c)} ${esc(u.apto)}</b> ${esc(u.nombre)}<div class="text-xs text-gray-500">APK: publicado · Correo: ${esc(u.mail)} (simulado)</div>
-      <a target="_blank" href="https://wa.me/${u.tel}?text=${encodeURIComponent(m)}" class="inline-block mt-1 bg-green-500 text-white text-xs rounded px-2 py-1">WhatsApp</a></div>`; }).join('')) : ''); };
+  + (ci ? envioCard(c, ci) : ''); };
 V.adm.pag = () => { const c = cond(U.cid), l = S.pagos.filter(p => p.cid === c.id);
   return l.map(p => { const r = S.recibos.find(x => x.id === p.rid), u = usr(p.uid);
     return card(`<b>${UL()} ${esc(u.apto)}</b> · ${esc(u.nombre)} · ${esc(r.mes)} ${badge(p.estado === 'Aprobado' ? 'Pagado' : p.estado === 'Rechazado' ? 'Mora' : 'Pendiente')}
@@ -404,11 +453,14 @@ V.trab.main = () => { const r = resumen(U, mkey(Date.now())), ult = S.turnos.fil
   + card(h2('Mi mes') + (S.turnos.some(t => t.wid === U.id && estT(t) === 'Sin cierre') ? '<div class="text-xs text-red-600 mb-2">Tienes un turno anterior sin cerrar. Avisa a tu administrador para corregirlo.</div>' : '') + `<div class="text-sm mb-2"> ${r.dias} día(s) trabajado(s) · ${r.ht.toFixed(1)} h${r.libres ? ' · ' + r.libres + ' libre(s)' : ''}</div>` + ult.map(t => `<div class="text-xs flex justify-between border-b py-1"><span>${new Date(t.ini).toLocaleDateString('es')} ${hh(t.ini)} → ${t.fin ? hh(t.fin) : 'en curso'}</span><span>${badge(estT(t))} <b>${hrs(t).toFixed(1)} h</b></span></div>`).join('')); };
 
 function loginView() {
-  const demos = [['super', 'Super-Admin', 'super'], ['admin1', 'Admin Los Pinos', 'adm'], ['admin3', 'Admin Conjunto', 'adm'], ['apto201', 'Apto 201', 'inq'], ['casa12', 'Casa 12', 'inq'], ['pedro', 'Seguridad', 'trab'], ['ana', 'Conserje', 'trab'], ['apto5a', 'Edificio suspendido', 'inq']].filter(d => PERM[MODE].includes(d[2]));
-  return `<div class="p-6 pt-16"><div class="text-center"><div class="inline-flex w-20 h-20 rounded-3xl items-center justify-center btn-main shadow-lg">${ic('building', 36)}</div></div><h1 class="text-3xl font-bold text-center mt-3">${TITLES[MODE]}</h1><p class="text-center text-sm text-gray-500 mb-6">Administración de condominios</p>
-  ${inp('l_u', 'Usuario')}${inp('l_p', 'Clave', 'password')}${btn('login', 'Entrar')}
-  <div class="mt-6 text-xs text-gray-500">Acceso rápido demo (clave 1234):</div><div class="flex flex-wrap gap-2 mt-2">${demos.map(d => btn('demo', d[1], d[0], 'bg-gray-600')).join('')}</div>
-  ${ONLINE ? '' : `<div class="mt-4"><button data-a="reset" class="text-xs underline text-gray-500">Restablecer datos demo</button></div>`}</div>`;
+  if (restaurando) return '<div class="p-6 pt-32 text-center text-gray-500">Cargando…</div>';
+  const demos = DEMO ? [['super', 'Super-Admin', 'super'], ['admin1', 'Admin Los Pinos', 'adm'], ['admin3', 'Admin Conjunto', 'adm'], ['apto201', 'Apto 201', 'inq'], ['casa12', 'Casa 12', 'inq'], ['pedro', 'Seguridad', 'trab'], ['ana', 'Conserje', 'trab'], ['apto5a', 'Edificio suspendido', 'inq']].filter(d => PERM[MODE].includes(d[2])) : [];
+  const head = `<div class="text-center"><div class="inline-flex w-20 h-20 rounded-3xl items-center justify-center btn-main shadow-lg">${ic('building', 36)}</div></div><h1 class="text-3xl font-bold text-center mt-3">${TITLES[MODE]}</h1>`;
+  if (falta) return `<div class="p-6 pt-16">${head}${['master', 'all', 'portal'].includes(MODE) ? `<p class="text-center text-sm text-gray-500 mb-4">Primer uso: crea la cuenta del administrador general.</p>${inp('s_n', 'Tu nombre completo')}${inp('s_u', 'Usuario')}${inp('s_p', 'Clave (mínimo 6 caracteres)', 'password')}${inp('s_p2', 'Repite la clave', 'password')}${btn('setupMaster', 'Crear cuenta')}` : '<p class="text-center text-sm text-gray-500 mt-4">El sistema aún no está configurado. Comunícate con tu proveedor.</p>'}</div>`;
+  return `<div class="p-6 pt-16">${head}<p class="text-center text-sm text-gray-500 mb-6">Administración de condominios</p>
+  ${inp('l_u', 'Usuario')}${inp('l_p', 'Clave', 'password')}<label class="flex items-center gap-2 text-sm text-gray-600 mb-3"><input id="l_k" type="checkbox" checked> Mantener sesión iniciada</label>${btn('login', 'Entrar')}
+  ${demos.length ? `<div class="mt-6 text-xs text-gray-500">Acceso rápido demo (clave 1234):</div><div class="flex flex-wrap gap-2 mt-2">${demos.map(d => btn('demo', d[1], d[0], 'bg-gray-600')).join('')}</div>` : ''}
+  ${DEMO && !ONLINE ? `<div class="mt-4"><button data-a="reset" class="text-xs underline text-gray-500">Restablecer datos demo</button></div>` : ''}</div>`;
 }
 function modal() {
   const r = S.recibos.find(x => x.code === S.modal); if (!r) return '';
@@ -430,11 +482,19 @@ const drawer = (tabs, c) => !menu ? '' : `<div class="fixed inset-0 z-40 flex" s
   <div style="background:var(--c);color:var(--on);padding:18px 16px;padding-top:max(18px,env(safe-area-inset-top))"><div class="logo" style="margin-bottom:10px">${c && c.logo ? `<img src="${c.logo}" style="width:100%;height:100%;object-fit:contain;border-radius:10px;background:#fff;padding:2px">` : ic('building', 22)}</div><div class="font-semibold">${c ? esc(c.nombre) : 'CondoControl'}</div><div class="text-xs opacity-80">${esc(U.nombre)} · ${ROLES[U.rol]}</div></div>
   <div class="flex-1 py-2">${tabs.map(t => `<button data-a="tab" data-x="${t[0]}" class="dr ${t[0] === tab ? 'on' : ''}">${ic(t[2], 20)}<span>${t[1]}</span>${bdg(t[0])}</button>`).join('')}</div>
   <div class="p-3 border-t">${btn('logout', ic('logout', 16) + ' Cerrar sesión', '', 'bg-gray-700')}</div></div><div class="flex-1" data-a="menuOff" style="background:rgba(0,0,0,.45)"></div></div>`;
+const portalAdm = c => { const ef = estEf(c), d = diasPara(c), n = apts(c.id).length, f = (a, b) => `<div class="flex justify-between items-center py-2 border-t text-sm"><span class="text-gray-500">${a}</span><span class="text-right font-semibold">${b}</span></div>`;
+  return `<div class="hdr flex justify-between items-center"><div class="flex items-center gap-3"><div class="logo">${c.logo ? `<img src="${c.logo}" style="width:100%;height:100%;object-fit:contain;border-radius:10px;background:#fff;padding:2px">` : ic('building', 22)}</div><div><div class="font-semibold leading-tight">CondoControl</div><div class="text-xs opacity-80">Acceso de administradores</div></div></div>${btn('logout', ic('logout', 18), '', 'bg-black/25')}</div>
+  <main class="p-3">${card(`<div class="flex items-center gap-3"><div class="logo" style="background:var(--c);color:var(--on);width:52px;height:52px;font-size:22px;font-weight:700">${esc((U.nombre || '?').trim()[0].toUpperCase())}</div><div><div class="ttl" style="margin:0">${esc(U.nombre)}</div><div class="text-xs text-gray-500">Administrador · usuario ${esc(U.user)}${U.tel ? ' · ' + esc(U.tel) : ''}</div></div></div>`)}
+  ${card(h2(esc(c.nombre)) + `<div class="text-xs text-gray-500 mb-1">${c.tipo === 'Conjunto' ? 'Urbanización / conjunto de casas' : 'Edificio / condominio'}${c.dir ? ' · ' + esc(c.dir) : ''}</div>`
+    + f('Estado', badge(ef)) + f('Plan', esc(c.plan) + (c.prueba ? ' · prueba gratis' : '')) + f(c.tipo === 'Conjunto' ? 'Casas registradas' : 'Apartamentos registrados', `${n} de ${c.limite}`) + f(c.prueba ? 'La prueba termina el' : 'Vence el', `${c.venc} <span class="text-xs ${d < 0 ? 'text-red-600' : 'text-gray-500'}">(${d >= 0 ? 'en ' + d + ' día(s)' : 'hace ' + (-d) + ' día(s)'})</span>`) + f('Moneda', esc(c.moneda)))}
+  ${ef === 'Suspendido' ? card('<div class="ttl text-red-700">Suscripción vencida</div><div class="text-sm">Comunícate con CondoControl para renovar y recuperar el acceso a tu administración.</div>') : ef === 'Gracia' ? card(`<div class="ttl text-red-700">Tu suscripción venció</div><div class="text-sm">Renuévala antes del ${addDias(c.venc, gr(c))} para no perder el acceso.</div>`) : c.prueba ? card(`<div class="ttl">Estás en tu prueba gratis</div><div class="text-sm">Te quedan ${Math.max(d, 0)} día(s) para probar todas las funciones.</div>`) : ''}
+  <div class="mt-2">${btn('irAdmin', 'Ir a mi administración', '', 'btn-main')}</div></main>`; };
 function render() {
   theme(); normaliza();
   const app = $('#app');
   if (!U) { app.innerHTML = loginView(); const q = new URLSearchParams(typeof location !== 'undefined' ? location.search || '' : '').get('u'); if (q && $('#l_u')) $('#l_u').value = q; return; }
   const c = U.cid ? cond(U.cid) : null;
+  if (MODE === 'portal' && U.rol === 'adm' && c) { app.innerHTML = portalAdm(c); return; }
   if (c && !SU && estEf(c) === 'Suspendido') { app.innerHTML = `<div class="p-6 text-center mt-20"><div class="inline-flex w-16 h-16 rounded-2xl bg-red-100 text-red-600 items-center justify-center">${ic('lock', 32)}</div><h2 class="font-bold text-xl mt-3">Suscripción vencida</h2><p class="text-sm text-gray-600 my-3">El acceso a ${esc(c.nombre)} está suspendido. ${U.rol === 'adm' ? 'Comunícate con CondoControl para renovar la suscripción.' : 'Contacta al administrador del edificio.'}</p>${btn('logout', 'Salir')}</div>`; return; }
   const tabs = TABS[U.rol].filter(t => t[0] !== 'port' || U.rol === 'inq' || U.cargo === 'Vigilante'); if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
   const nv0 = document.querySelector('.nav'), sl0 = nv0 && nv0.scrollLeft || 0;
@@ -446,18 +506,23 @@ function render() {
 const done = () => { save(); render(); };
 
 const A = {
-  async login() { const nm = v('l_u'), pw = v('l_p'); if (!nm || !pw) return flash('Escribe usuario y clave');
+  async setupMaster() { const n = v('s_n'), u = v('s_u'), p = v('s_p'); if (!n || !u) return flash('Completa tu nombre y usuario'); if (p.length < 6) return flash('La clave debe tener al menos 6 caracteres'); if (p !== v('s_p2')) return flash('Las claves no coinciden');
+    if (ONLINE) await cloudReady;
+    S.users.push({ id: uid(), rol: 'super', user: u, pass: p, nombre: n }); await save(); falta = false; render(); flash('Cuenta creada. Ya puedes iniciar sesión.'); },
+  async login(c) { const nm = c && c.u ? c.u : v('l_u'), pw = c && c.p ? c.p : v('l_p'); if (!nm || !pw) return flash('Escribe usuario y clave');
     if (ONLINE) await cloudReady;
     let u = ONLINE ? (await findUser(nm).catch(() => null))?.find(x => x.pass === pw) : S.users.find(x => x.user === nm && x.pass === pw);
     if (!u) return flash('Usuario o clave incorrectos'); if (!PERM[MODE].includes(u.rol)) return flash(WRONG[MODE]);
     if (ONLINE) { await startSync(S, u.rol === 'super' ? null : u.cid, onRemote); u = S.users.find(x => x.id === u.id) || u; }
-    U = u; tab = ''; visto = null; menu = false; entrar(); permisoNotif(); armar(); },
+    U = u; tab = ''; visto = null; menu = false; entrar(); permisoNotif(); armar();
+    try { const k = $('#l_k'); if (!k || k.checked !== false) localStorage.setItem('cc_sesion_' + MODE, JSON.stringify({ u: nm, p: pw, t: Date.now() })); } catch (e) {}
+    try { const tb = sessionStorage.getItem('cc_tab'); if (tb && tabsDe().some(t => t[0] === tb)) { tab = tb; render(); } } catch (e) {} },
   demo(x) { $('#l_u').value = x; $('#l_p').value = '1234'; A.login(); },
-  logout() { if (ONLINE) return location.reload(); U = null; S.modal = null; menu = false; render(); },
+  logout() { try { localStorage.removeItem('cc_sesion_' + MODE); sessionStorage.removeItem('cc_tab'); } catch (e) {} if (ONLINE) return location.reload(); U = null; S.modal = null; menu = false; render(); },
   reset() { S = seed(); save(); flash('Datos restablecidos'); },
-  tab(x) { tab = x; menu = false; if (window.scrollTo) scrollTo(0, 0); render(); },
-  newCondo() { const p = v('c_p'); if (!v('c_n') || !v('c_v')) return flash('Nombre y vencimiento obligatorios');
-    S.condos.push({ id: uid(), nombre: v('c_n'), dir: v('c_d'), tipo: v('c_t'), moneda: v('c_m') || 'USD', plan: p, limite: PLANES[p].limite, ciclo: v('c_k') || 'Mensual', precio: +v('c_r') || PLANES[p].precio, cmon: 'USD', gracia: 7, venc: v('c_v'), estado: 'Activo', wa: '' }); done(); },
+  tab(x) { try { sessionStorage.setItem('cc_tab', x); } catch (e) {} tab = x; menu = false; if (window.scrollTo) scrollTo(0, 0); if (U && U.rol !== 'adm') { let ch = false; S.notifs.forEach(n => { if (n.uid === U.id && !n.leida) { n.leida = true; ch = true; } }); if (ch) save(); } render(); },
+  newCondo() { const p = v('c_p'), pr = v('c_i') === 'prueba'; if (!v('c_n')) return flash('Escribe el nombre'); if (!pr && !v('c_v')) return flash('Indica la fecha de vencimiento');
+    S.condos.push({ id: uid(), nombre: v('c_n'), dir: v('c_d'), tipo: v('c_t'), moneda: v('c_m') || 'USD', plan: p, limite: +v('c_u') || PLANES[p].limite, ciclo: v('c_k') || 'Mensual', precio: +v('c_r') || PLANES[p].precio, cmon: 'USD', gracia: 7, venc: pr ? addDias(day(0), 30) : v('c_v'), prueba: pr, estado: 'Activo', wa: '' }); done(); flash(pr ? 'Propiedad creada con 30 días de prueba' : 'Propiedad creada'); },
   newAdmin() { if (!v('n_u') || !v('n_p')) return flash('Completa usuario y clave'); const nid = uid(); acc = nid; S.users.push({ id: nid, rol: 'adm', cid: v('n_c'), user: v('n_u'), pass: v('n_p'), nombre: v('n_n') || v('n_u'), tel: v('n_t') }); done(); },
   addApt() { const c = cond(U.cid);
     if (apts(c.id).length >= c.limite) return flash(`Límite del plan ${c.plan}: ${c.limite} unidades`);
@@ -475,7 +540,7 @@ const A = {
     const mes = new Date().toLocaleDateString('es', { month: 'long', year: 'numeric' }), ids = [];
     for (const x of calc(cid)) {
       const r = { id: uid(), cid, uid: x.u.id, mes, mk: mkey(Date.now()), emi: day(0), gen: x.gen, coc: x.coc, igu: x.igu, ext: x.ext, det: x.det, total: x.total, venc: day(10), code: 'CC-' + Math.random().toString(36).slice(2, 8).toUpperCase() };
-      S.recibos.push(r); ids.push(r.id); x.u.extras = []; await sendEmail(x.u, r);
+      r.env = { app: true, mail: 'pendiente' }; S.recibos.push(r); ids.push(r.id); x.u.extras = []; r.env.mail = await sendEmail(x.u, r); S.notifs.push({ id: uid(), cid, uid: x.u.id, texto: `Ya está disponible tu recibo de ${mes}: ${$$(r.total, cond(cid).moneda)}`, fecha: new Date().toLocaleString('es'), leida: false });
     }
     S.gastos.filter(g => g.cid === cid).forEach(g => { if (!g.cerrado) { g.mes = mes; g.mk = mkey(Date.now()); } g.cerrado = true; }); S.cierre[cid] = ids; done(); flash('Recibos publicados y enviados'); },
   pay(x) { const [id, op] = x.split('|'), p = S.pagos.find(q => q.id === id); p.estado = op === 'ok' ? 'Aprobado' : 'Rechazado'; done(); },
@@ -562,7 +627,7 @@ const A = {
     bajar(nom + '.csv', 'data:text/csv;base64,' + btoa(unescape(encodeURIComponent(csv)))); },
   payC(id) { edP = id; edC = null; tab = 'ed'; render(); }, editC(id) { edC = id; edP = null; render(); }, cancelC() { edC = null; edP = null; render(); },
   payOk(id) { const c = cond(id), m = +v('pg_m'); if (!m) return flash('Indica el monto'); const ini = c.venc > day(0) ? c.venc : day(0), hasta = addMes(ini, c.ciclo === 'Anual' ? 12 : 1);
-    S.subs.push({ id: uid(), cid: id, monto: m, mon: monedaC(c), ciclo: c.ciclo || 'Mensual', desde: ini, hasta, metodo: v('pg_t'), nota: v('pg_n'), fecha: day(0) }); c.venc = hasta; c.estado = 'Activo'; edP = null; done(); flash('Pago registrado'); },
+    S.subs.push({ id: uid(), cid: id, monto: m, mon: monedaC(c), ciclo: c.ciclo || 'Mensual', desde: ini, hasta, metodo: v('pg_t'), nota: v('pg_n'), fecha: day(0) }); c.venc = hasta; c.estado = 'Activo'; c.prueba = false; edP = null; done(); flash('Pago registrado'); },
   saveC(id) { const c = cond(id), p = v('ec_p') || c.plan; c.nombre = v('ec_n') || c.nombre; c.dir = v('ec_d'); c.tipo = v('ec_t') || c.tipo; c.plan = p; c.ciclo = v('ec_k') || 'Mensual'; c.precio = +v('ec_r') || 0; c.limite = +v('ec_l') || PLANES[p].limite; c.venc = v('ec_v') || c.venc; c.gracia = v('ec_g') === '' ? 7 : +v('ec_g'); c.cmon = v('ec_m') || 'USD'; edC = null; done(); },
   toggleC(id) { const c = cond(id); c.estado = c.estado === 'Suspendido' ? 'Activo' : 'Suspendido'; done(); },
   prorC(id) { const c = cond(id); c.venc = addDias(day(0), 7); if (c.estado === 'Suspendido') c.estado = 'Activo'; done(); flash('Prórroga de 7 días'); },
@@ -571,6 +636,31 @@ const A = {
   subDel(id) { if (confirm('¿Eliminar este cobro del historial? La fecha de vencimiento no cambia.')) { S.subs = S.subs.filter(x => x.id !== id); done(); } },
   verComo(id) { const a = S.users.find(u => u.rol === 'adm' && u.cid === id); if (!a) return flash('Esta propiedad aún no tiene administrador'); SU = U; U = a; tab = ''; render(); },
   volverMaster() { U = SU; SU = null; tab = ''; render(); },
+  tkAdd() { const d = v('tk_d'); if (!d) return flash('Describe el problema'); const f = $('#tk_f') && $('#tk_f').files && $('#tk_f').files[0];
+    const crear = foto => { const n = S.tickets.filter(t => t.cid === U.cid).length + 1, unit = U.rol === 'inq' ? (v('tk_u') === 'comun' ? null : U.id) : (v('tk_u') || null);
+      const t = { id: uid(), cid: U.cid, n, uid: unit, por: U.id, cat: v('tk_c'), prio: v('tk_p'), desc: d, foto: foto || '', estado: 'Abierto', asig: '', ts: Date.now(), hist: [{ ts: Date.now(), txt: 'Ticket creado por ' + U.nombre }] };
+      S.tickets.push(t); if (U.rol !== 'adm') S.notifs.push({ id: uid(), cid: U.cid, texto: `Ticket ${tkn(t)} (${t.cat}, prioridad ${t.prio}): ${d.slice(0, 60)}`, fecha: new Date().toLocaleString('es'), leida: false }); done(); flash('Ticket creado'); };
+    if (f) comprime(f, 900, crear); else crear(''); },
+  tkSave(id) { const t = S.tickets.find(x => x.id === id), e = v('ts_e' + id) || t.estado, a = v('ts_a' + id), nota = v('ts_n' + id), cambio = e !== t.estado || a !== t.asig;
+    t.estado = e; t.asig = a; t.hist.push({ ts: Date.now(), txt: `${e}${a ? ' · ' + asigNom(t) : ''}${nota ? ' · ' + nota : ''}` });
+    if (cambio && t.por !== U.id) S.notifs.push({ id: uid(), cid: t.cid, uid: t.por, texto: `Tu ticket ${tkn(t)} ahora está: ${e}`, fecha: new Date().toLocaleString('es'), leida: false }); done(); },
+  tkEst(x) { const [id, e] = x.split('|'), t = S.tickets.find(q => q.id === id); t.estado = e; t.hist.push({ ts: Date.now(), txt: `${e} (${U.nombre})` });
+    if (U.rol !== 'adm') S.notifs.push({ id: uid(), cid: t.cid, texto: `Ticket ${tkn(t)}: ${e} (${U.nombre})`, fecha: new Date().toLocaleString('es'), leida: false }); done(); },
+  tkDel(id) { if (confirm('¿Eliminar este ticket?')) { S.tickets = S.tickets.filter(t => t.id !== id); done(); } },
+  pvAdd() { if (!v('pv_n') || !v('pv_t')) return flash('Indica el nombre y el teléfono'); S.prov.push({ id: uid(), cid: U.cid, nombre: v('pv_n'), oficio: v('pv_o') || 'Otro', tel: v('pv_t'), nota: v('pv_x') }); done(); },
+  pvDel(id) { if (confirm('¿Quitar este proveedor del directorio?')) { S.prov = S.prov.filter(p => p.id !== id); done(); } },
+  votoAdd() { const t = v('vt_t'); if (!t) return flash('Escribe el título'); const op = v('vt_o') === 'sino' ? ['A favor', 'En contra', 'Me abstengo'] : v('vt_x').split(',').map(x => x.trim()).filter(Boolean); if (op.length < 2) return flash('Indica al menos 2 opciones separadas por coma');
+    S.votaciones.push({ id: uid(), cid: U.cid, titulo: t, desc: v('vt_d'), opciones: op, cierre: v('vt_c'), pond: v('vt_p') || 'unidad', estado: 'Abierta', por: U.id, ts: Date.now() }); done(); flash('Votación creada'); },
+  votar(x) { const [pid, i] = x.split('|'), p = S.votaciones.find(q => q.id === pid); if (!p || estV(p) !== 'Abierta') return flash('La votación ya cerró'); const prev = S.sufragios.find(s => s.pid === pid && s.uid === U.id);
+    if (prev) { prev.op = +i; prev.ts = Date.now(); } else S.sufragios.push({ id: pid + '~' + U.id, cid: U.cid, pid, uid: U.id, op: +i, ts: Date.now() }); done(); flash('Voto registrado'); },
+  cerrarV(id) { S.votaciones.find(p => p.id === id).estado = 'Cerrada'; done(); },
+  delV(id) { if (confirm('¿Eliminar esta votación y sus votos?')) { S.votaciones = S.votaciones.filter(p => p.id !== id); S.sufragios = S.sufragios.filter(s => s.pid !== id); done(); } },
+  setU(id) { const c = cond(id), n = +v('uq' + id); if (!n || n < 1) return flash('Indica la cantidad de unidades'); c.limite = n; done(); flash('Unidades actualizadas'); },
+  async mailOne(rid) { const r = S.recibos.find(x => x.id === rid); r.env = { ...(r.env || {}), app: true, mail: await sendEmail(usr(r.uid), r) }; done(); flash(r.env.mail === 'enviado' ? 'Correo enviado' : 'No se pudo enviar el correo'); },
+  async mailAll() { const ids = S.cierre[U.cid] || []; let ok = 0; for (const id of ids) { const r = S.recibos.find(x => x.id === id), u = r && usr(r.uid); if (!r || !u || !u.mail || r.env?.mail === 'enviado') continue; r.env = { ...(r.env || {}), app: true, mail: await sendEmail(u, r) }; if (r.env.mail === 'enviado') ok++; } done(); flash(`Correos enviados: ${ok}`); },
+  irAdmin() { try { sessionStorage.setItem('cc_login', JSON.stringify({ u: U.user, p: U.pass })); } catch (e) {} const w = baseWeb(); location.href = (w || '../') + 'admin/'; },
+  verU(id) { vU = vU === id ? null : id; render(); },
+  claveNueva(id) { const u = usr(id), n = v('cn' + id); if (!u) return; const ok = U.rol === 'super' || (U.rol === 'adm' && u.cid === U.cid && u.rol !== 'adm'); if (!ok) return flash('No tienes permiso para cambiar esta clave'); if (n.length < 4) return flash('La clave debe tener al menos 4 caracteres'); u.pass = n; done(); flash('Clave actualizada'); },
   accOk() { acc = null; render(); },
   menu() { menu = !menu; render(); }, menuOff() { menu = false; render(); },
   editW(id) { edW = id; render(); }, cancelW() { edW = null; render(); },
@@ -579,7 +669,7 @@ const A = {
   delW(id) { const w = usr(id); if (!confirm('¿Eliminar a ' + w.nombre + '? Se borrarán sus turnos, registros y pagos de nómina.')) return;
     S.users = S.users.filter(u => u.id !== id); S.turnos = S.turnos.filter(t => t.wid !== id); S.regs = S.regs.filter(r => r.wid !== id); S.nomina = S.nomina.filter(n => n.wid !== id); S.msgs.forEach(m => { if (m.para === id) m.para = 'adm'; }); done(); },
   cambiarClave() { const n = v('np'); if (n.length < 4) return flash('Mínimo 4 caracteres'); U.pass = n; done(); flash('Clave actualizada'); },
-  leer() { S.notifs.filter(n => n.cid === U.cid).forEach(n => n.leida = true); done(); },
+  leer() { S.notifs.filter(n => n.cid === U.cid && !n.uid).forEach(n => n.leida = true); done(); },
   ver(x) { S.modal = x; render(); }, close() { S.modal = null; render(); }, print() { window.print(); },
   turno() { const now = Date.now();
     if (!U.activo) { U.activo = true; U.inicio = hh(now); S.turnos.push({ id: uid(), cid: U.cid, wid: U.id, ini: now, fin: 0 }); }
@@ -587,5 +677,15 @@ const A = {
     done(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) A[b.dataset.a](b.dataset.x); });
-document.addEventListener('change', e => { const t = e.target, s = t.dataset.s; if (s) { cond(s).estado = t.value; done(); } else if (t.id === 'pc') { U.color = t.value; done(); } else if (t.id === 'pb') { U.bg = t.value; done(); } else if (t.id === 'mes') { S.mes = t.value; done(); } else if (t.id === 'hmes') { S.hmes = t.value; done(); } else if (t.id === 'logoF' && t.files && t.files[0]) cargaLogo(t.files[0]); });
+document.addEventListener('change', e => { const t = e.target, s = t.dataset.s; if (s) { cond(s).estado = t.value; done(); } else if (t.id === 'pc') { U.color = t.value; done(); } else if (t.id === 'pb') { U.bg = t.value; done(); } else if (t.id === 'mes') { S.mes = t.value; done(); } else if (t.id === 'hmes') { S.hmes = t.value; done(); } else if (t.id === 'qa') { qA = t.value; render(); } else if (t.id === 'logoF' && t.files && t.files[0]) cargaLogo(t.files[0]); });
+const SES = 'cc_sesion_' + MODE;
+const leeSes = () => { try { const d = JSON.parse(localStorage.getItem(SES) || 'null'); return d && d.u && d.p && Date.now() - (d.t || 0) < 30 * 864e5 ? d : null; } catch (e) { return null; } };
+let restaurando = !!leeSes() || (() => { try { return typeof sessionStorage !== 'undefined' && !!sessionStorage.getItem('cc_login'); } catch (e) { return false; } })();
 render();
+(async () => { try {
+  let d = null; const raw = typeof sessionStorage !== 'undefined' && sessionStorage.getItem('cc_login');
+  if (raw) { sessionStorage.removeItem('cc_login'); d = JSON.parse(raw); } else d = leeSes();
+  if (!d) { restaurando = false; return; }
+  if (ONLINE) await cloudReady;
+  if (!falta) await A.login({ u: d.u, p: d.p });
+} catch (e) {} finally { restaurando = false; if (!U) { try { localStorage.removeItem(SES); } catch (e) {} render(); } } })();

@@ -66,6 +66,13 @@ export const seed = () => ({
     { id: 'pt2', cid: 'c1', uid: 'u2', tipo: 'Visita', nombre: 'Juan Pérez (plomero)', obs: 'Dice que viene a revisar una filtración', estado: 'Pendiente', ts: Date.now() - 3e5, por: 'u5' }
   ],
   caja: [{ id: 'cj1', cid: 'c1', tipo: 'Ingreso', desc: 'Saldo inicial de caja chica', m: 2000, fecha: day(-20), ts: Date.now() - 2e9 }],
+  prov: [
+    { id: 'pv1', cid: 'c1', nombre: 'Carlos Fontanería', oficio: 'Plomero', tel: '584121110001', nota: 'Atiende 24 horas' },
+    { id: 'pv2', cid: 'c1', nombre: 'Electro Servicios', oficio: 'Electricista', tel: '584121110002', nota: 'Lunes a sábado' }
+  ],
+  tickets: [{ id: 'tk1', cid: 'c1', n: 1, uid: 'u3', por: 'u3', cat: 'Plomería', prio: 'Alta', desc: 'Gotera en el techo del baño.', foto: '', estado: 'Abierto', asig: '', ts: Date.now() - 864e5, hist: [{ ts: Date.now() - 864e5, txt: 'Ticket creado por Luis Gómez' }] }],
+  votaciones: [{ id: 'vo1', cid: 'c1', titulo: 'Reparación del portón eléctrico', desc: 'Presupuesto de 600. ¿Aprobamos la reparación con cargo al fondo?', opciones: ['A favor', 'En contra', 'Me abstengo'], cierre: day(7), pond: 'unidad', estado: 'Abierta', por: 'u1', ts: Date.now() - 36e5 }],
+  sufragios: [],
   nomina: [],
   subs: [
     { id: 'sb1', cid: 'c1', monto: 20, mon: 'USD', ciclo: 'Mensual', desde: day(-20), hasta: day(10), metodo: 'Transferencia', nota: '', fecha: day(-20) },
