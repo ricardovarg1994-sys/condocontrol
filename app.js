@@ -1,7 +1,7 @@
 import { seed, PLANES, day } from './data.js';
 import { MODE } from './mode.js';
 import { ONLINE, COLS, push, startSync, findUser, initCloud } from './sync.js';
-import { WEB, DEMO, EMAIL } from './firebase-config.js';
+import { WEB, DEMO, EMAIL, FB } from './firebase-config.js';
 const PERM = { staff: ['adm', 'trab'], tenant: ['inq'], master: ['super'], web: ['super', 'adm'], portal: ['super', 'adm'], all: ['super', 'adm', 'inq', 'trab'] };
 const WRONG = { staff: 'Esta es la app del administrador y el personal. Los vecinos usan CondoControl Vecinos.', tenant: 'Esta es la app de vecinos. El administrador y el personal usan CondoControl Admin.', master: 'Esta app es solo para el administrador general.', web: 'El portal web es para administradores.', portal: 'Este acceso es para administradores. Los vecinos y el personal usan su propio enlace.', all: '' };
 const TITLES = { staff: 'CondoControl Admin', tenant: 'CondoControl Vecinos', master: 'CondoControl Master', web: 'CondoControl Web', portal: 'Acceso CondoControl', all: 'CondoControl' };
@@ -171,7 +171,13 @@ function atras() { if (menu) menu = false; else if (acc) acc = null; else if (S.
 let cent = false; const armar = () => { if (!AppP && !cent) { history.pushState({ c: 1 }, '', '#app'); cent = true; } };
 if (AppP?.addListener) AppP.addListener('backButton', () => { if (hayAtras()) atras(); else AppP.exitApp?.(); });
 addEventListener('popstate', () => { cent = false; if (hayAtras()) { atras(); armar(); } });
-const cloudReady = ONLINE ? initCloud(DEMO ? seed : null).then(h => { falta = !h; if (!U) render(); }).catch(() => flash('Sin conexión con la nube')) : null;
+let cloudErr = '', cloudOk = false;
+const ayudaErr = e => /permission/i.test(e) ? 'Las reglas de Firestore no permiten el acceso. Revisa la pestaña Reglas de tu base de datos (el modo de prueba puede haber caducado).'
+  : /import|fetch|load|module/i.test(e) ? 'No se pudo cargar Firebase. Revisa tu conexión a Internet (si usas VPN o un bloqueador, desactívalo e intenta de nuevo).'
+  : /unavailable|offline|timeout/i.test(e) ? 'No se pudo comunicar con Firestore. Revisa que la base de datos esté creada (Firestore Database), que los datos de firebase-config.js estén bien copiados y tu conexión a Internet.'
+  : /api-key|invalid|not-found|app/i.test(e) ? 'Algún dato de firebase-config.js parece incorrecto (apiKey, projectId...). Cópialos de nuevo desde Firebase.' : 'Revisa los datos de firebase-config.js y que la base de datos esté creada.';
+const conectar = () => { cloudErr = ''; cloudOk = false; return initCloud(DEMO ? seed : null).then(h => { falta = !h; cloudOk = true; if (!U) render(); }).catch(e => { cloudErr = String((e && (e.code || e.message)) || 'error'); if (!U) render(); }); };
+let cloudReady = ONLINE ? conectar() : null;
 V.adm.est = () => { const c = cond(U.cid), nt = S.notifs.filter(n => n.cid === c.id && !n.leida && !n.uid);
   const st = u => { const rs = S.recibos.filter(r => r.uid === u.id), pend = S.pagos.some(p => p.uid === u.id && p.estado === 'Pendiente'),
       deuda = sum(rs.map(r => ({ m: Math.max(0, r.total - paid(r)) })));
@@ -456,6 +462,8 @@ function loginView() {
   if (restaurando) return '<div class="p-6 pt-32 text-center text-gray-500">Cargando…</div>';
   const demos = DEMO ? [['super', 'Super-Admin', 'super'], ['admin1', 'Admin Los Pinos', 'adm'], ['admin3', 'Admin Conjunto', 'adm'], ['apto201', 'Apto 201', 'inq'], ['casa12', 'Casa 12', 'inq'], ['pedro', 'Seguridad', 'trab'], ['ana', 'Conserje', 'trab'], ['apto5a', 'Edificio suspendido', 'inq']].filter(d => PERM[MODE].includes(d[2])) : [];
   const head = `<div class="text-center"><div class="inline-flex w-20 h-20 rounded-3xl items-center justify-center btn-main shadow-lg">${ic('building', 36)}</div></div><h1 class="text-3xl font-bold text-center mt-3">${TITLES[MODE]}</h1>`;
+  if (ONLINE && cloudErr) return `<div class="p-6 pt-16">${head}${card(`<div class="ttl text-red-700">No hay conexión con la base de datos</div><div class="text-sm">${ayudaErr(cloudErr)}</div><div class="text-xs text-gray-500 mt-2">Detalle: ${esc(cloudErr)}<br>Proyecto configurado: ${esc((FB && FB.projectId) || '(vacío)')}</div><div class="mt-3">${btn('reintentar', 'Reintentar')}</div>`)}</div>`;
+  if (ONLINE && !cloudOk) return `<div class="p-6 pt-16">${head}<p class="text-center text-sm text-gray-500 mt-4">Conectando con la nube…</p></div>`;
   if (falta) return `<div class="p-6 pt-16">${head}${['master', 'all', 'portal'].includes(MODE) ? `<p class="text-center text-sm text-gray-500 mb-4">Primer uso: crea la cuenta del administrador general.</p>${inp('s_n', 'Tu nombre completo')}${inp('s_u', 'Usuario')}${inp('s_p', 'Clave (mínimo 6 caracteres)', 'password')}${inp('s_p2', 'Repite la clave', 'password')}${btn('setupMaster', 'Crear cuenta')}` : '<p class="text-center text-sm text-gray-500 mt-4">El sistema aún no está configurado. Comunícate con tu proveedor.</p>'}</div>`;
   return `<div class="p-6 pt-16">${head}<p class="text-center text-sm text-gray-500 mb-6">Administración de condominios</p>
   ${inp('l_u', 'Usuario')}${inp('l_p', 'Clave', 'password')}<label class="flex items-center gap-2 text-sm text-gray-600 mb-3"><input id="l_k" type="checkbox" checked> Mantener sesión iniciada</label>${btn('login', 'Entrar')}
@@ -511,6 +519,7 @@ const A = {
     S.users.push({ id: uid(), rol: 'super', user: u, pass: p, nombre: n }); await save(); falta = false; render(); flash('Cuenta creada. Ya puedes iniciar sesión.'); },
   async login(c) { const nm = c && c.u ? c.u : v('l_u'), pw = c && c.p ? c.p : v('l_p'); if (!nm || !pw) return flash('Escribe usuario y clave');
     if (ONLINE) await cloudReady;
+    if (ONLINE && cloudErr) return flash('Sin conexión con la base de datos. Toca Reintentar.');
     let u = ONLINE ? (await findUser(nm).catch(() => null))?.find(x => x.pass === pw) : S.users.find(x => x.user === nm && x.pass === pw);
     if (!u) return flash('Usuario o clave incorrectos'); if (!PERM[MODE].includes(u.rol)) return flash(WRONG[MODE]);
     if (ONLINE) { await startSync(S, u.rol === 'super' ? null : u.cid, onRemote); u = S.users.find(x => x.id === u.id) || u; }
@@ -661,6 +670,7 @@ const A = {
   irAdmin() { try { sessionStorage.setItem('cc_login', JSON.stringify({ u: U.user, p: U.pass })); } catch (e) {} const w = baseWeb(); location.href = (w || '../') + 'admin/'; },
   verU(id) { vU = vU === id ? null : id; render(); },
   claveNueva(id) { const u = usr(id), n = v('cn' + id); if (!u) return; const ok = U.rol === 'super' || (U.rol === 'adm' && u.cid === U.cid && u.rol !== 'adm'); if (!ok) return flash('No tienes permiso para cambiar esta clave'); if (n.length < 4) return flash('La clave debe tener al menos 4 caracteres'); u.pass = n; done(); flash('Clave actualizada'); },
+  reintentar() { cloudReady = conectar(); render(); },
   accOk() { acc = null; render(); },
   menu() { menu = !menu; render(); }, menuOff() { menu = false; render(); },
   editW(id) { edW = id; render(); }, cancelW() { edW = null; render(); },

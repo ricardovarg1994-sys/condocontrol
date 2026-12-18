@@ -8,9 +8,10 @@ function connect() {
   return ready ||= (async () => {
     const app = await import(G + 'firebase-app.js'); fs = await import(G + 'firebase-firestore.js');
     const a = app.initializeApp(FB);
-    try { db = fs.initializeFirestore(a, { localCache: fs.persistentLocalCache() }); } catch (e) { db = fs.getFirestore(a); }
-  })();
+    try { db = fs.initializeFirestore(a, { localCache: fs.memoryLocalCache(), experimentalAutoDetectLongPolling: true }); } catch (e) { db = fs.getFirestore(a); }
+  })().catch(e => { ready = null; throw e; });
 }
+const limite = (p, ms = 15000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('timeout'), { code: 'timeout' })), ms))]);
 function rows(S) {
   const m = new Map();
   COLS.forEach(c => (S[c] || []).forEach(r => m.set(c + '~' + r.id, [c, r])));
@@ -52,12 +53,12 @@ export async function startSync(S, cid, onChange) {
 }
 export async function findUser(name) {
   await connect();
-  const s = await fs.getDocs(fs.query(fs.collection(db, 'rec'), fs.where('col', '==', 'users'), fs.where('u', '==', name)));
+  const s = await limite(fs.getDocs(fs.query(fs.collection(db, 'rec'), fs.where('col', '==', 'users'), fs.where('u', '==', name))));
   return s.docs.map(d => JSON.parse(d.data().j));
 }
 export async function initCloud(seedFn) {
   await connect();
-  const s = await fs.getDocs(fs.query(fs.collection(db, 'rec'), fs.where('col', '==', 'users'), fs.limit(1)));
+  const s = await limite(fs.getDocs(fs.query(fs.collection(db, 'rec'), fs.where('col', '==', 'users'), fs.limit(1))));
   if (s.empty && seedFn) { await Promise.race([push(seedFn()), new Promise(r => setTimeout(r, 8000))]); last.clear(); return true; }
   return !s.empty;
 }
