@@ -16,3 +16,11 @@ export const DEMO = false;
 
 // 4) Envío automático de correos con EmailJS (opcional).
 export const EMAIL = null;
+
+// 5) Asistente con IA (Gemini mediante Firebase AI Logic).
+export const IA = {
+  modelo: "gemini-3.5-flash",
+  sdk: "12.17.1",
+  appCheckKey: "PEGA_AQUI_LA_CLAVE_DEL_SITIO",
+  appCheckTipo: "v3"
+};
