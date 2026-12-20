@@ -27,7 +27,7 @@ jobs:
         run: |
           mkdir -p www/js assets
           cp index.html www/index.html
-          cp app.js data.js sync.js firebase-config.js www/js/
+          cp app.js data.js sync.js ia.js firebase-config.js www/js/
           echo "export const MODE='${{ matrix.flavor }}';" > www/js/mode.js
           echo '{"appId":"${{ matrix.id }}","appName":"${{ matrix.name }}","webDir":"www"}' > capacitor.config.json
           pip install pillow
@@ -58,7 +58,7 @@ jobs:
             d=${pair%%:*}; m=${pair##*:}
             mkdir -p www/$d/js
             cp index.html www/$d/index.html
-            cp app.js data.js sync.js firebase-config.js www/$d/js/
+            cp app.js data.js sync.js ia.js firebase-config.js www/$d/js/
             echo "export const MODE='$m';" > www/$d/js/mode.js
           done
       - uses: actions/configure-pages@v5
