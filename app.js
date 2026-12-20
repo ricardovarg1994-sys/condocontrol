@@ -1,8 +1,9 @@
 import { seed, PLANES, day } from './data.js';
 import { MODE } from './mode.js';
 import { ONLINE, COLS, push, startSync, findUser, initCloud } from './sync.js';
-import { WEB, DEMO, EMAIL, FB } from './firebase-config.js';
-const PERM = { staff: ['adm', 'trab'], tenant: ['inq'], master: ['super'], web: ['super', 'adm'], portal: ['super', 'adm'], all: ['super', 'adm', 'inq', 'trab'] };
+import * as CFG from './firebase-config.js';
+const { WEB, DEMO, EMAIL, FB } = CFG, IA_ON = !!(CFG.IA && CFG.FB);
+const PERM = { staff: ['adm', 'trab'], tenant: ['inq'], master: ['super'], web: ['super', 'adm'], portal: ['super', 'adm', 'inq', 'trab'], all: ['super', 'adm', 'inq', 'trab'] };
 const WRONG = { staff: 'Esta es la app del administrador y el personal. Los vecinos usan CondoControl Vecinos.', tenant: 'Esta es la app de vecinos. El administrador y el personal usan CondoControl Admin.', master: 'Esta app es solo para el administrador general.', web: 'El portal web es para administradores.', portal: 'Este acceso es para administradores. Los vecinos y el personal usan su propio enlace.', all: '' };
 const TITLES = { staff: 'CondoControl Admin', tenant: 'CondoControl Vecinos', master: 'CondoControl Master', web: 'CondoControl Web', portal: 'Acceso CondoControl', all: 'CondoControl' };
 if (!window.Capacitor?.isNativePlatform?.() && ['web', 'staff', 'master', 'portal'].includes(MODE)) { document.documentElement.style.setProperty('--w', '900px'); document.body.style.maxWidth = '900px'; }
@@ -34,7 +35,7 @@ const IC = {
   clipboard: 'M9 3h6v3H9zM7 5H5v16h14V5h-2M9 12h6M9 16h6', file: 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6', card: 'M2 5h20v14H2zM2 10h20M6 15h4',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2', building: 'M5 21V3h9v18M14 9h5v12M2 21h20M9 7h1M9 11h1M9 15h1', clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
   activity: 'M22 12h-4l-3 9L9 3l-3 9H2', download: 'M12 3v12M7 10l5 5 5-5M4 21h16', logout: 'M9 21H5V3h4M16 17l5-5-5-5M21 12H9', lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
-  edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', x: 'M18 6L6 18M6 6l12 12', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10 21h4', door: 'M6 21V3h12v18M3 21h18M14 12h.01', coins: 'M12 8c4 0 7-1.3 7-3s-3-3-7-3-7 1.3-7 3 3 3 7 3zM5 5v6c0 1.7 3 3 7 3s7-1.3 7-3V5M5 11v6c0 1.7 3 3 7 3s7-1.3 7-3v-6', menu: 'M3 6h18M3 12h18M3 18h18', vote: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9', tools: 'M14.7 6.3a4 4 0 0 0-5 5L3 18l3 3 6.7-6.7a4 4 0 0 0 5-5l-2.4 2.4-2.6-.6-.6-2.6z', book: 'M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4zM8 4v16'
+  edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', x: 'M18 6L6 18M6 6l12 12', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10 21h4', door: 'M6 21V3h12v18M3 21h18M14 12h.01', coins: 'M12 8c4 0 7-1.3 7-3s-3-3-7-3-7 1.3-7 3 3 3 7 3zM5 5v6c0 1.7 3 3 7 3s7-1.3 7-3V5M5 11v6c0 1.7 3 3 7 3s7-1.3 7-3v-6', menu: 'M3 6h18M3 12h18M3 18h18', vote: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9', tools: 'M14.7 6.3a4 4 0 0 0-5 5L3 18l3 3 6.7-6.7a4 4 0 0 0 5-5l-2.4 2.4-2.6-.6-.6-2.6z', book: 'M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4zM8 4v16', spark: 'M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4z'
 };
 const ic = (n, z = 22) => `<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${IC[n]}"/></svg>`;
 const ROLES = { super: 'Super-Administrador', adm: 'Administrador', inq: 'Propietario / Inquilino', trab: 'Personal' };
@@ -48,7 +49,7 @@ const hrs = t => ['Sin cierre', 'Revisar'].includes(estT(t)) ? 0 : ((t.fin || Da
 function normaliza() { S.users.filter(u => u.rol === 'trab' && u.activo).forEach(u => { const o = openT(u); if (!o || estT(o) === 'Sin cierre') { u.activo = false; u.inicio = ''; } }); }
 const bdg = k => { const n = k === 'est' ? nun() : k === 'nov' ? S.nov.filter(x => x.cid === U.cid && x.estado === 'Activa').length : k === 'port' ? S.port.filter(x => (U.rol === 'inq' ? x.uid === U.id : x.cid === U.cid) && x.estado === 'Pendiente' && !(U.rol === 'inq' && x.visto)).length : k === 'bz' && U.rol === 'adm' ? S.msgs.filter(m => m.cid === U.cid && (!m.para || m.para === 'adm') && !m.resp).length : k === 'msg' ? S.msgs.filter(m => m.para === U.id && !m.resp).length : k === 'votos' && U.rol === 'inq' ? S.votaciones.filter(p => p.cid === U.cid && estV(p) === 'Abierta' && !S.sufragios.some(x => x.pid === p.id && x.uid === U.id)).length : k === 'tick' ? S.tickets.filter(t => t.cid === U.cid && (U.rol === 'adm' ? t.estado === 'Abierto' : U.rol === 'trab' ? t.asig === 'w:' + U.id && ['Abierto', 'En proceso'].includes(t.estado) : false)).length : 0; return n ? `<b class="bdg">${n}</b>` : ''; };
 const hm = (base, tm, after) => { const d = new Date(base), [h, m] = tm.split(':'); d.setHours(+h, +m, 0, 0); if (after && d.getTime() <= after) d.setDate(d.getDate() + 1); return d.getTime(); };
-let edT = null, acc = null, edA = null, edW = null, menu = false, edC = null, edP = null, SU = null, vU = null, qA = '';
+let edT = null, acc = null, edA = null, edW = null, menu = false, edC = null, edP = null, SU = null, vU = null, qA = '', iaRes = '', iaErr = '', iaBusy = false, iaK = '', iaQ = '';
 const hh = t => new Date(t).toTimeString().slice(0, 5);
 const TIPOS = ['Día libre', 'Feriado trabajado', 'Horas extra', 'Bono', 'Descuento'];
 function resumen(w, mk) {
@@ -135,9 +136,9 @@ const card = h => `<div class="card">${h}</div>`;
 const h2 = t => `<div class="ttl">${t}</div>`;
 
 const TABS = {
-  super: [['dash', 'Panel', 'chart'], ['ed', 'Propiedades', 'building'], ['cobros', 'Cobros', 'coins'], ['perfil', 'Perfil', 'sliders']],
-  adm: [['est', 'Estado', 'activity'], ['nov', 'Novedades', 'bell'], ['tick', 'Mantenimiento', 'tools'], ['votos', 'Votaciones', 'vote'], ['apt', 'Unidades', 'home'], ['accesos', 'Accesos', 'lock'], ['gas', 'Gastos', 'wallet'], ['caja', 'Caja', 'coins'], ['pag', 'Pagos', 'check'], ['hist', 'Historial', 'file'], ['per', 'Personal', 'users'], ['hoja', 'Horarios', 'clock'], ['areas', 'Áreas', 'calendar'], ['dir', 'Directorio', 'book'], ['bz', 'Buzón', 'message'], ['perfil', 'Ajustes', 'sliders']],
-  inq: [['res', 'Resumen', 'clipboard'], ['cta', 'Cuenta', 'file'], ['pagar', 'Pagar', 'card'], ['port', 'Portería', 'door'], ['nov', 'Novedades', 'bell'], ['tick', 'Mantenimiento', 'tools'], ['votos', 'Votaciones', 'vote'], ['areas', 'Áreas', 'calendar'], ['dir', 'Directorio', 'book'], ['turno', 'Personal', 'users'], ['bz', 'Buzón', 'message'], ['perfil', 'Perfil', 'sliders']],
+  super: [['dash', 'Panel', 'chart'], ['ed', 'Propiedades', 'building'], ['cobros', 'Cobros', 'coins'], ['ia', 'Asistente', 'spark'], ['perfil', 'Perfil', 'sliders']],
+  adm: [['est', 'Estado', 'activity'], ['nov', 'Novedades', 'bell'], ['tick', 'Mantenimiento', 'tools'], ['votos', 'Votaciones', 'vote'], ['apt', 'Unidades', 'home'], ['accesos', 'Accesos', 'lock'], ['gas', 'Gastos', 'wallet'], ['caja', 'Caja', 'coins'], ['pag', 'Pagos', 'check'], ['hist', 'Historial', 'file'], ['per', 'Personal', 'users'], ['hoja', 'Horarios', 'clock'], ['areas', 'Áreas', 'calendar'], ['dir', 'Directorio', 'book'], ['ia', 'Asistente', 'spark'], ['bz', 'Buzón', 'message'], ['perfil', 'Ajustes', 'sliders']],
+  inq: [['res', 'Resumen', 'clipboard'], ['cta', 'Cuenta', 'file'], ['pagar', 'Pagar', 'card'], ['port', 'Portería', 'door'], ['nov', 'Novedades', 'bell'], ['tick', 'Mantenimiento', 'tools'], ['votos', 'Votaciones', 'vote'], ['areas', 'Áreas', 'calendar'], ['dir', 'Directorio', 'book'], ['turno', 'Personal', 'users'], ['ia', 'Asistente', 'spark'], ['bz', 'Buzón', 'message'], ['perfil', 'Perfil', 'sliders']],
   trab: [['main', 'Turno', 'clock'], ['port', 'Portería', 'door'], ['nov', 'Novedades', 'bell'], ['tick', 'Mantenimiento', 'tools'], ['msg', 'Mensajes', 'message'], ['perfil', 'Perfil', 'sliders']]
 };
 const V = { super: {}, adm: {}, inq: {}, trab: {} };
@@ -165,10 +166,10 @@ function hookNuevos() { if (!U) return;
 const onRemote = () => { hookNuevos(); if (!U) return; const f = document.activeElement; if (f && /INPUT|TEXTAREA|SELECT/.test(f.tagName)) { pend = true; return; } render(); };
 document.addEventListener('focusout', () => { if (pend) setTimeout(() => { if (pend) { pend = false; render(); } }, 400); });
 const AppP = window.Capacitor?.Plugins?.App;
-const tabsDe = () => TABS[U.rol].filter(t => t[0] !== 'port' || U.rol === 'inq' || U.cargo === 'Vigilante');
+const tabsDe = () => TABS[U.rol].filter(t => (t[0] !== 'port' || U.rol === 'inq' || U.cargo === 'Vigilante') && (t[0] !== 'ia' || IA_ON));
 const hayAtras = () => !!U && !!(menu || acc || S.modal || edT || edA || edW || edC || edP || tab !== tabsDe()[0][0]);
 function atras() { if (menu) menu = false; else if (acc) acc = null; else if (S.modal) S.modal = null; else if (edT || edA || edW || edC || edP) { edT = null; edA = null; edW = null; edC = null; edP = null; } else tab = tabsDe()[0][0]; render(); }
-let cent = false; const armar = () => { if (!AppP && !cent) { history.pushState({ c: 1 }, '', '#app'); cent = true; } };
+let cent = false; const armar = () => { if (!AppP && !cent) { history.pushState({ c: 1 }, ''); cent = true; } };
 if (AppP?.addListener) AppP.addListener('backButton', () => { if (hayAtras()) atras(); else AppP.exitApp?.(); });
 addEventListener('popstate', () => { cent = false; if (hayAtras()) { atras(); armar(); } });
 let cloudErr = '', cloudOk = false;
@@ -296,7 +297,7 @@ const ajustes = () => { const c = cond(U.cid), md = c.medios || [];
 const datosLinea = c => { const d = [c.dir, c.idf && 'ID fiscal: ' + c.idf, c.tel && 'Tel. ' + c.tel, c.mail].filter(Boolean); return d.length ? `<div class="text-xs text-gray-500 mb-3">${d.map(esc).join(' · ')}</div>` : ''; };
 const datosEdif = () => { const c = cond(U.cid), f = (id, l, v0) => `<label class="text-xs text-gray-600">${l}</label><input id="${id}" class="field" value="${esc(v0 || '')}">`;
   return card(h2('Datos del edificio y logo') + `<div class="flex items-center gap-3 mb-3">${c.logo ? `<img src="${c.logo}" style="width:72px;height:72px;object-fit:contain;border:1px solid #e5e7eb;border-radius:12px;padding:4px">` : `<div class="logo" style="background:#f3f4f6;color:#6b7280;width:72px;height:72px">${ic('building', 28)}</div>`}<div class="flex-1"><div class="text-xs text-gray-600 mb-1">Logo (aparece en los recibos)</div><input id="logoF" type="file" accept="image/*" class="text-sm w-full">${c.logo ? `<div class="mt-2">${btn('delLogo', 'Quitar logo', '', 'bg-gray-700')}</div>` : ''}</div></div>`
-    + f('dt_n', 'Nombre del edificio o conjunto', c.nombre) + f('dt_d', 'Dirección', c.dir) + f('dt_i', 'Identificación fiscal (RIF, RUC, NIT, RFC, CNPJ...)', c.idf) + f('dt_t', 'Teléfono de contacto', c.tel) + f('dt_m', 'Correo de contacto', c.mail) + f('dt_j', 'Administrador o junta', c.junta) + f('dt_p', 'Mensaje al pie del recibo (opcional)', c.pie) + btn('saveDatos', 'Guardar datos')); };
+    + f('dt_n', 'Nombre del edificio o conjunto', c.nombre) + f('dt_d', 'Dirección', c.dir) + f('dt_i', 'Identificación fiscal (RIF, RUC, NIT, RFC, CNPJ...)', c.idf) + f('dt_t', 'Teléfono de contacto', c.tel) + f('dt_m', 'Correo de contacto', c.mail) + f('dt_j', 'Administrador o junta', c.junta) + f('dt_p', 'Mensaje al pie del recibo (opcional)', c.pie) + `<label class="text-xs text-gray-600">Reglamento o normas del edificio (el asistente de IA lo usa para responder a los vecinos)</label><textarea id="dt_r" class="field" style="min-height:120px">${esc(c.reglamento || '')}</textarea>` + btn('saveDatos', 'Guardar datos')); };
 V.adm.perfil = () => datosEdif() + ajustes() + perfil();
 V.adm.hist = () => { const c = cond(U.cid), mk = S.hmes || mkey(Date.now()), ms = meses12(), tb = ms.map(m => filaMes(c.id, m)), rs = S.recibos.filter(r => r.cid === c.id && rmk(r) === mk), gcat = {};
   S.gastos.filter(g => g.cid === c.id && g.mk === mk).forEach(g => gcat[g.cat || 'Otros'] = (gcat[g.cat || 'Otros'] || 0) + g.m);
@@ -386,6 +387,34 @@ const listaAccesos = (c, conAdm) => { const q = qA.toLowerCase(), ord = { adm: 0
   const us = S.users.filter(u => u.cid === c.id && (conAdm || u.rol !== 'adm') && (!q || [u.nombre, u.user, u.apto, u.cargo].join(' ').toLowerCase().includes(q))).sort((a, z) => ord[a.rol] - ord[z.rol] || (a.nombre || '').localeCompare(z.nombre || ''));
   return `<div class="mt-3 pt-2 border-t-2"><div class="ttl">Usuarios y claves (${us.length})</div><div class="text-xs text-gray-500 mb-2">Cuida esta información: quien la vea puede entrar como ese usuario.</div><input id="qa" class="field" placeholder="Buscar por nombre, usuario o apartamento" value="${esc(qA)}">${us.map(u => accRow(u, c)).join('') || '<div class="text-sm text-gray-500">No hay usuarios todavía</div>'}</div>`; };
 V.adm.accesos = () => { const c = cond(U.cid); return card(h2('Accesos de ' + esc(c.nombre)) + '<div class="text-xs text-gray-500">Aquí ves los usuarios y claves que creaste para el personal y los vecinos. Puedes copiarlos, reenviarlos por WhatsApp o asignar una clave nueva.</div>' + listaAccesos(c, false)); };
+const IA_TAREAS = {
+  adm: { resumen: ['Resumen del mes', 'Redacta un resumen claro del estado del edificio para el administrador: caja, cobranza, gastos principales, pendientes (mantenimiento, votaciones, novedades) y 3 recomendaciones prácticas. Máximo 200 palabras.'], informe: ['Informe para la junta', 'Redacta un informe formal de gestión para presentar a la junta de condominio, con las secciones: situación financiera, gastos, morosidad, mantenimiento, asuntos pendientes y recomendaciones.'], cobro: ['Recordatorio de cobro', 'Redacta un mensaje amable y respetuoso para WhatsApp que recuerde el pago de la cuota a los vecinos con deuda. No menciones nombres. Máximo 80 palabras.'], aviso: ['Redactar un aviso', 'Redacta un aviso o comunicado para los vecinos según esta instrucción del administrador:'], queja: ['Responder una queja', 'Redacta una respuesta cordial y profesional del administrador al siguiente mensaje de un vecino:'] },
+  inq: { cuenta: ['Explicar mi estado de cuenta', 'Explica con palabras sencillas mi estado de cuenta: cuánto debo, qué incluye cada recibo y cómo pagar.'], edificio: ['¿Qué pasa en mi edificio?', 'Resume en pocas líneas los avisos, novedades y votaciones abiertas que me interesan como vecino.'], pregunta: ['Hacer una pregunta', 'Responde la siguiente pregunta del vecino usando solo los datos entregados (incluido el reglamento si existe):'] },
+  super: { cartera: ['Resumen de mi cartera', 'Resume la situación de mi cartera de propiedades: ingresos, vencimientos próximos, propiedades en riesgo y acciones sugeridas.'], renov: ['Mensaje de renovación', 'Redacta un mensaje cordial de WhatsApp para recordar la renovación de la suscripción a los administradores cuyo vencimiento esté próximo o vencido. No inventes precios distintos a los datos.'] }
+};
+const ctxAdm = c => { const b = bal(c.id), ab = S.gastos.filter(g => g.cid === c.id && !g.cerrado), cats = {}; ab.forEach(g => cats[g.cat || 'Otros'] = (cats[g.cat || 'Otros'] || 0) + g.m);
+  const deb = apts(c.id).map(u => ({ u, d: sm(S.recibos.filter(r => r.uid === u.id), r => Math.max(0, r.total - paid(r))), mora: S.recibos.some(r => r.uid === u.id && stat(r) === 'Mora') })).filter(x => x.d > .005).sort((a, z) => z.d - a.d).slice(0, 10);
+  return [`Propiedad: ${c.nombre} (${c.tipo === 'Conjunto' ? 'urbanización' : 'edificio'}), moneda ${c.moneda}`, `Unidades registradas: ${apts(c.id).length} de ${c.limite}`, `Caja disponible: ${b.caja.toFixed(2)}`, `Por cobrar: ${b.porCobrar.toFixed(2)}`, `Por pagar: ${b.deuda.toFixed(2)}`, `Balance proyectado: ${b.proy.toFixed(2)}`,
+    `Gastos del mes en curso por categoría: ${Object.entries(cats).map(([k, x]) => k + ' ' + x.toFixed(2)).join(', ') || 'ninguno'}`, `Unidades con deuda (sin nombres): ${deb.map(x => `${UL(c)} ${x.u.apto} debe ${x.d.toFixed(2)}${x.mora ? ' (en mora)' : ''}`).join('; ') || 'ninguna'}`,
+    `Tickets de mantenimiento abiertos: ${S.tickets.filter(t => t.cid === c.id && ['Abierto', 'En proceso'].includes(t.estado)).length}`, `Votaciones abiertas: ${S.votaciones.filter(p => p.cid === c.id && estV(p) === 'Abierta').map(p => p.titulo).join('; ') || 'ninguna'}`,
+    `Novedades activas: ${S.nov.filter(n => n.cid === c.id && n.estado === 'Activa').map(n => n.tipo + ': ' + n.desc).join('; ') || 'ninguna'}`, `Reservas pendientes: ${S.reservas.filter(r => r.cid === c.id && r.estado === 'Pendiente').length}`].join('\n'); };
+const ctxInq = (u, c) => { const mis = S.recibos.filter(r => r.uid === u.id).sort((a, z) => rmk(z).localeCompare(rmk(a))).slice(0, 4), md = c.medios || [];
+  return [`Propiedad: ${c.nombre}, moneda ${c.moneda}`, `Vecino de ${UL(c)} ${u.apto}`, `Mis recibos recientes: ${mis.map(r => `${r.mes}: total ${r.total.toFixed(2)}, pagado ${paid(r).toFixed(2)}, estado ${stat(r)}, vence ${r.venc}, detalle: ${lineas(r).map(([a, b]) => a + ' ' + b.toFixed(2)).join(', ')}`).join(' | ') || 'ninguno'}`,
+    `Áreas comunes: ${S.areas.filter(a => a.cid === c.id).map(a => `${a.nombre} (${a.precio ? a.precio.toFixed(2) + ' por reserva' : 'gratis'}): ${a.desc}`).join(' | ') || 'ninguna'}`, `Datos para pagar: ${md.map(m => `${m.nombre} ${m.dato} (${m.titular || ''})`).join('; ') || 'no registrados'}`,
+    `Avisos: ${S.avisos.filter(a => a.cid === c.id).map(a => a.texto).join('; ') || 'ninguno'}`, `Novedades activas: ${S.nov.filter(n => n.cid === c.id && n.estado === 'Activa').map(n => n.tipo + ': ' + n.desc).join('; ') || 'ninguna'}`,
+    `Votaciones abiertas: ${S.votaciones.filter(p => p.cid === c.id && estV(p) === 'Abierta').map(p => p.titulo + (p.cierre ? ' (cierra ' + p.cierre + ')' : '')).join('; ') || 'ninguna'}`, `Directorio de proveedores: ${S.prov.filter(p => p.cid === c.id).map(p => `${p.nombre} (${p.oficio}) ${p.tel}`).join('; ') || 'vacío'}`,
+    c.reglamento ? `Reglamento del edificio:\n${c.reglamento.slice(0, 6000)}` : 'Reglamento: no cargado'].join('\n'); };
+const ctxMaster = () => S.condos.map(c => `${c.nombre} (${c.tipo || 'Edificio'}): plan ${c.plan}${c.prueba ? ' en prueba gratis' : ''}, estado ${estEf(c)}, vence ${c.venc} (${diasPara(c)} días), unidades ${apts(c.id).length}/${c.limite}, precio ${precioC(c)} ${monedaC(c)} ${c.ciclo || 'Mensual'}`).join('\n') + `\nCobrado este mes: ${sumMon(S.subs.filter(x => x.fecha.slice(0, 7) === mkey(Date.now())).map(x => ({ mon: x.mon, m: x.monto })))}`;
+const iaLimite = () => { try { const k = 'cc_ia_' + day(0), n = +(localStorage.getItem(k) || 0); if (n >= 20) return false; localStorage.setItem(k, n + 1); } catch (e) {} return true; };
+const ayudaIA = e => /app.?check|attest|recaptcha|403|permission/i.test(e) ? 'Firebase bloqueó la consulta por seguridad (App Check). Revisa que la clave de reCAPTCHA esté puesta en firebase-config.js y registrada en App Check, y que tu dirección esté permitida en reCAPTCHA.'
+  : /not.?found|404|model/i.test(e) ? 'El modelo de IA configurado no existe o ya no está disponible. Cambia IA.modelo en firebase-config.js por uno vigente (lo ves en Firebase, en AI Logic).'
+  : /quota|429|rate|exhaust/i.test(e) ? 'Se alcanzó el límite gratuito de consultas. Intenta más tarde.' : /import|fetch|load|network/i.test(e) ? 'No se pudo cargar la IA. Revisa tu conexión a Internet.' : 'Revisa que Firebase AI Logic esté activado en tu proyecto.';
+V.adm.ia = V.inq.ia = V.super.ia = () => { const ts = IA_TAREAS[U.rol];
+  return card(h2('Asistente con IA') + '<div class="text-xs text-gray-500 mb-2">Elige una opción. Las cifras salen de tu información real y la IA solo las explica o redacta. Revisa siempre el texto antes de enviarlo.</div>'
+    + `<textarea id="ia_q" class="field" placeholder="Escribe aquí tu pregunta, instrucción o el mensaje a responder (solo para las opciones que lo necesitan)">${esc(iaQ)}</textarea><div class="flex flex-wrap gap-2">${Object.entries(ts).map(([k, t]) => btn('iaRun', t[0], k, iaK === k && iaBusy ? 'bg-gray-700' : 'btn-main')).join('')}</div>`)
+  + (iaBusy ? card('<div class="text-sm text-gray-500">Pensando…</div>') : '')
+  + (iaErr ? card(`<div class="ttl text-red-700">No se pudo usar la IA</div><div class="text-sm">${ayudaIA(iaErr)}</div><div class="text-xs text-gray-500 mt-2">Detalle: ${esc(iaErr.slice(0, 300))}</div>`) : '')
+  + (iaRes ? card(`<div class="text-sm" style="white-space:pre-wrap">${esc(iaRes)}</div><div class="flex gap-2 flex-wrap mt-3">${btn('copiar', 'Copiar', iaRes, 'bg-gray-700')}<a target="_blank" href="https://wa.me/?text=${encodeURIComponent(iaRes)}" class="btn btn-sec" style="text-decoration:none">Enviar por WhatsApp</a></div>`) : ''); };
 const bal = cid => {
   const cob = sm(S.pagos.filter(p => p.cid === cid && p.estado === 'Aprobado'), p => p.m), cj = S.caja.filter(x => x.cid === cid);
   const ing = sm(cj.filter(x => x.tipo === 'Ingreso'), x => x.m), egr = sm(cj.filter(x => x.tipo === 'Egreso'), x => x.m);
@@ -504,7 +533,7 @@ function render() {
   const c = U.cid ? cond(U.cid) : null;
   if (MODE === 'portal' && U.rol === 'adm' && c) { app.innerHTML = portalAdm(c); return; }
   if (c && !SU && estEf(c) === 'Suspendido') { app.innerHTML = `<div class="p-6 text-center mt-20"><div class="inline-flex w-16 h-16 rounded-2xl bg-red-100 text-red-600 items-center justify-center">${ic('lock', 32)}</div><h2 class="font-bold text-xl mt-3">Suscripción vencida</h2><p class="text-sm text-gray-600 my-3">El acceso a ${esc(c.nombre)} está suspendido. ${U.rol === 'adm' ? 'Comunícate con CondoControl para renovar la suscripción.' : 'Contacta al administrador del edificio.'}</p>${btn('logout', 'Salir')}</div>`; return; }
-  const tabs = TABS[U.rol].filter(t => t[0] !== 'port' || U.rol === 'inq' || U.cargo === 'Vigilante'); if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
+  const tabs = TABS[U.rol].filter(t => (t[0] !== 'port' || U.rol === 'inq' || U.cargo === 'Vigilante') && (t[0] !== 'ia' || IA_ON)); if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
   const nv0 = document.querySelector('.nav'), sl0 = nv0 && nv0.scrollLeft || 0;
   app.innerHTML = `${bannerSU(c)}<div class="hdr flex justify-between items-center"><div class="flex items-center gap-3">${btn('menu', ic('menu', 22), '', 'bg-black/25')}<div class="logo">${c && c.logo ? `<img src="${c.logo}" style="width:100%;height:100%;object-fit:contain;border-radius:10px;background:#fff;padding:2px">` : ic('building', 22)}</div><div><div class="font-semibold leading-tight">${c ? esc(c.nombre) : 'CondoControl'}</div><div class="text-xs opacity-80">${esc(U.nombre)} · ${ROLES[U.rol]}</div></div></div>${btn('logout', ic('logout', 18), '', 'bg-black/25')}</div>
   <main class="p-3 pb-28">${aviso(c)}${V[U.rol][tab]()}</main>
@@ -522,6 +551,7 @@ const A = {
     if (ONLINE && cloudErr) return flash('Sin conexión con la base de datos. Toca Reintentar.');
     let u = ONLINE ? (await findUser(nm).catch(() => null))?.find(x => x.pass === pw) : S.users.find(x => x.user === nm && x.pass === pw);
     if (!u) return flash('Usuario o clave incorrectos'); if (!PERM[MODE].includes(u.rol)) return flash(WRONG[MODE]);
+    if (MODE === 'portal' && (u.rol === 'inq' || u.rol === 'trab')) { try { sessionStorage.setItem('cc_login', JSON.stringify({ u: nm, p: pw })); } catch (e) {} location.href = (baseWeb() || '../') + (u.rol === 'inq' ? 'vecinos/' : 'admin/'); return; }
     if (ONLINE) { await startSync(S, u.rol === 'super' ? null : u.cid, onRemote); u = S.users.find(x => x.id === u.id) || u; }
     U = u; tab = ''; visto = null; menu = false; entrar(); permisoNotif(); armar();
     try { const k = $('#l_k'); if (!k || k.checked !== false) localStorage.setItem('cc_sesion_' + MODE, JSON.stringify({ u: nm, p: pw, t: Date.now() })); } catch (e) {}
@@ -591,7 +621,7 @@ const A = {
   paga(id) { const w = usr(id); w.modo = v('pm' + id) || 'hora'; const m = v('pv' + id); if (m !== '') w.monto = +m || 0; if (w.modo === 'hora') w.tarifa = monto(w); done(); },
   nomPag(wid) { const w = usr(wid), mk = S.mes || mkey(Date.now()), r = resumen(w, mk); S.nomina.push({ id: uid(), cid: U.cid, wid, mes: mk, monto: +r.pago.toFixed(2), fecha: day(0) }); done(); },
   nomDel(id) { S.nomina = S.nomina.filter(n => n.id !== id); done(); },
-  saveDatos() { const c = cond(U.cid); c.nombre = v('dt_n') || c.nombre; c.dir = v('dt_d'); c.idf = v('dt_i'); c.tel = v('dt_t'); c.mail = v('dt_m'); c.junta = v('dt_j'); c.pie = v('dt_p'); done(); flash('Datos guardados'); },
+  saveDatos() { const c = cond(U.cid); c.nombre = v('dt_n') || c.nombre; c.dir = v('dt_d'); c.idf = v('dt_i'); c.tel = v('dt_t'); c.mail = v('dt_m'); c.junta = v('dt_j'); c.pie = v('dt_p'); c.reglamento = v('dt_r'); done(); flash('Datos guardados'); },
   delLogo() { delete cond(U.cid).logo; done(); },
   saveMon() { cond(U.cid).moneda = v('mon') || 'USD'; done(); flash('Moneda actualizada'); },
   addMedio() { const c = cond(U.cid); if (!v('md_n') || !v('md_d')) return flash('Indica el banco o billetera y el número'); c.medios = [...(c.medios || []), { id: uid(), tipo: v('md_t'), nombre: v('md_n'), dato: v('md_d'), titular: v('md_h'), extra: v('md_e') }]; done(); },
@@ -671,6 +701,13 @@ const A = {
   verU(id) { vU = vU === id ? null : id; render(); },
   claveNueva(id) { const u = usr(id), n = v('cn' + id); if (!u) return; const ok = U.rol === 'super' || (U.rol === 'adm' && u.cid === U.cid && u.rol !== 'adm'); if (!ok) return flash('No tienes permiso para cambiar esta clave'); if (n.length < 4) return flash('La clave debe tener al menos 4 caracteres'); u.pass = n; done(); flash('Clave actualizada'); },
   reintentar() { cloudReady = conectar(); render(); },
+  async iaRun(k) { if (iaBusy) return; const t = (IA_TAREAS[U.rol] || {})[k]; if (!t) return; const q = v('ia_q'); iaQ = q;
+    if (['aviso', 'queja', 'pregunta'].includes(k) && !q) return flash('Escribe tu texto en el cuadro');
+    if (!iaLimite()) return flash('Llegaste al límite de consultas de hoy. Vuelve mañana.');
+    const c = U.cid ? cond(U.cid) : null, ctx = U.rol === 'adm' ? ctxAdm(c) : U.rol === 'inq' ? ctxInq(U, c) : ctxMaster();
+    iaBusy = true; iaRes = ''; iaErr = ''; iaK = k; render();
+    try { const m = await import('./ia.js'); iaRes = await m.preguntarIA(`${t[1]}${q ? '\n\n' + q : ''}\n\nDATOS DE LA APP:\n${ctx}`); } catch (e) { iaErr = String((e && (e.code || e.message)) || e); }
+    iaBusy = false; render(); },
   accOk() { acc = null; render(); },
   menu() { menu = !menu; render(); }, menuOff() { menu = false; render(); },
   editW(id) { edW = id; render(); }, cancelW() { edW = null; render(); },
