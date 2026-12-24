@@ -13,7 +13,7 @@
 :root{--c:#4f46e5;--c2:#4338ca;--v:#7c3aed;--ink:#0f172a;--t:#334155;--m:#64748b;--b:#e2e8f0;--bg:#f8fafc;--d:#0b1026}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--t);background:#fff;line-height:1.55;-webkit-font-smoothing:antialiased}
-a{color:inherit;text-decoration:none}.w{max-width:1040px;margin:0 auto;padding:0 20px}
+a{color:inherit;text-decoration:none}.w{max-width:1200px;margin:0 auto;padding:0 22px}
 .ico{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 header{position:fixed;top:0;left:0;right:0;z-index:20;transition:background .25s,box-shadow .25s}
 header.s{background:rgba(255,255,255,.92);backdrop-filter:blur(10px);box-shadow:0 1px 0 var(--b)}
@@ -59,6 +59,13 @@ details{background:#fff;border:1px solid var(--b);border-radius:14px;padding:16p
 .contact{text-align:center}
 footer{background:var(--d);color:#94a3b8;padding:40px 0 28px;font-size:14px}footer .w{display:flex;flex-wrap:wrap;gap:18px 40px;justify-content:space-between}footer .logo{color:#fff}footer a:hover{color:#fff}footer nav{display:flex;gap:20px;flex-wrap:wrap}footer .c{width:100%;border-top:1px solid #1e293b;padding-top:18px;margin-top:6px}
 .rv{opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s}.rv.on{opacity:1;transform:none}
+#pl{grid-template-columns:repeat(auto-fit,minmax(270px,1fr));max-width:980px;margin:0 auto;align-items:stretch}
+.pc{display:flex;flex-direction:column;position:relative;text-align:center}.pc.top{border:2px solid var(--c);box-shadow:0 18px 40px rgba(79,70,229,.18)}
+.pc .nm{font-weight:800;font-size:18px;color:var(--ink)}.pc .pr{font-size:44px;font-weight:800;color:var(--ink);letter-spacing:-1.5px;margin:10px 0 0}.pc .pr small{font-size:15px;color:var(--m);font-weight:600;letter-spacing:0}
+.pc .eq{color:var(--m);font-size:14px;min-height:21px}.pc .tg{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,var(--c),var(--v));color:#fff;font-size:12px;font-weight:700;padding:4px 14px;border-radius:99px;white-space:nowrap}
+.pc ul{list-style:none;margin:18px 0;padding:0;text-align:left;flex:1}.pc li{padding:6px 0 6px 26px;position:relative;font-size:15px}.pc li:before{content:"";position:absolute;left:0;top:10px;width:16px;height:16px;border-radius:50%;background:#e0e7ff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234f46e5' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/11px no-repeat}
+.pc .btn{width:100%}.trial{text-align:center;font-weight:700;color:var(--c2);margin-top:26px}.more{text-align:center;color:var(--m);margin-top:6px}
+@media(min-width:1000px){section{padding:92px 0}.hero{padding:140px 0 90px}.phone{width:300px}.scr{min-height:500px}.hero p.l{font-size:20px}.grid.f{grid-template-columns:repeat(5,1fr)}.card{padding:24px}}
 @media(min-width:860px){.menu{display:flex}.hero .w{grid-template-columns:1.15fr .85fr}.acc{grid-template-columns:1fr 380px;padding:46px}}
 @media(prefers-reduced-motion:reduce){.phone{animation:none}.rv{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
 </style>
@@ -81,7 +88,7 @@ footer{background:var(--d);color:#94a3b8;padding:40px 0 28px;font-size:14px}foot
 </defs></svg>
 
 <header id="hd"><div class="w nav"><a class="logo" href="#"><i><svg class="ico"><use href="#b"/></svg></i>CondoControl</a>
-  <nav class="menu"><a href="#beneficios">Beneficios</a><a href="#accesos">Para quién</a><a href="#como">Cómo funciona</a><a href="#nosotros">Nosotros</a><a href="#faq">Preguntas</a></nav>
+  <nav class="menu"><a href="#beneficios">Beneficios</a><a href="#precios">Precios</a><a href="#accesos">Para quién</a><a href="#como">Cómo funciona</a><a href="#nosotros">Nosotros</a><a href="#faq">Preguntas</a></nav>
   <a class="btn p sm" href="#acceso">Iniciar sesión</a></div></header>
 
 <div class="hero"><div class="w">
@@ -89,7 +96,7 @@ footer{background:var(--d);color:#94a3b8;padding:40px 0 28px;font-size:14px}foot
     <span class="tag"><svg class="ico" style="width:15px;height:15px"><use href="#s"/></svg>Para edificios, condominios y urbanizaciones</span>
     <h1>Administra tu edificio o urbanización <em>desde el teléfono</em></h1>
     <p class="l">Recibos claros, cobros, caja chica, personal, portería, votaciones y comunicación con los vecinos. Todo en un solo lugar, con transparencia para todos.</p>
-    <div class="cta"><a class="btn p" href="#acceso">Iniciar sesión</a><a class="btn g" href="#beneficios">Ver beneficios</a></div>
+    <div class="cta"><a class="btn p" href="#acceso">Iniciar sesión</a><a class="btn g" href="#precios">Ver precios</a></div>
     <div class="pts"><span><svg class="ico"><use href="#k"/></svg>Android y navegador</span><span><svg class="ico"><use href="#k"/></svg>Vecinos sin instalar nada</span><span><svg class="ico"><use href="#k"/></svg>Recibos por WhatsApp</span></div>
   </div>
   <div aria-hidden="true"><div class="phone"><div class="scr">
@@ -109,7 +116,7 @@ footer{background:var(--d);color:#94a3b8;padding:40px 0 28px;font-size:14px}foot
 <section id="beneficios"><div class="w">
   <h2 class="rv">Todo lo que necesita tu administración</h2>
   <p class="sub rv">Menos mensajes sueltos y hojas de cálculo. Más orden y confianza con los vecinos.</p>
-  <div class="grid">
+  <div class="grid f">
     <div class="card rv"><div class="ic"><svg class="ico"><use href="#f"/></svg></div><h3>Recibos profesionales</h3><p>Con el logo de tu edificio, el desglose por agua, luz, personal y más, y los datos para pagar. Se envían por app, WhatsApp y correo.</p></div>
     <div class="card rv"><div class="ic"><svg class="ico"><use href="#k"/></svg></div><h3>Cobros y morosidad al día</h3><p>Los vecinos suben su comprobante; tú apruebas o rechazas y ves quién está al día, por verificar o atrasado.</p></div>
     <div class="card rv"><div class="ic"><svg class="ico"><use href="#w"/></svg></div><h3>Caja chica y balance</h3><p>Lo cobrado, lo que falta por cobrar y lo que se debe, siempre a la vista, con el historial del último año.</p></div>
@@ -156,7 +163,13 @@ footer{background:var(--d);color:#94a3b8;padding:40px 0 28px;font-size:14px}foot
   </div>
 </div></section>
 
-<!-- AQUÍ IRÁ LA TABLA DE PRECIOS Y LA PRUEBA GRATIS DE 30 DÍAS (se agregará más adelante) -->
+<section id="precios"><div class="w">
+  <h2 class="rv">Precios simples y claros</h2>
+  <p class="sub rv">Un solo plan con todas las funciones. Elige cada cuánto quieres pagar.</p>
+  <div class="grid" id="pl"></div>
+  <p class="trial" id="trial"></p>
+  <p class="more" id="more"></p>
+</div></section>
 
 <section id="acceso"><div class="w"><div class="acc rv">
   <div><h2>Inicia sesión</h2><p>Escribe tu usuario y clave. Te llevamos a tu panel: administrador, vecino o personal, según tu cuenta. Si eres el administrador general, entras a tu panel de control.</p></div>
@@ -167,6 +180,9 @@ footer{background:var(--d);color:#94a3b8;padding:40px 0 28px;font-size:14px}foot
 
 <section class="alt" id="faq"><div class="w" style="max-width:740px">
   <h2 class="rv">Preguntas frecuentes</h2><p class="sub rv"></p>
+  <details><summary>¿Cómo funciona la prueba gratis?</summary><p>Tienes 30 días para usar todas las funciones, sin tarjeta. Antes de que termine, te escribimos para ayudarte a continuar con el período que prefieras.</p></details>
+  <details><summary>¿Cómo se paga la suscripción?</summary><p>Al contratar te indicamos las opciones de pago disponibles. Puedes pagar cada mes, cada 6 meses o una vez al año.</p></details>
+  <details><summary>¿Qué pasa si tengo más de 50 apartamentos o casas?</summary><p>Escríbenos y preparamos una cotización a tu medida.</p></details>
   <details><summary>¿Necesito instalar algo?</summary><p>No. Funciona desde el navegador del teléfono o del computador. Si lo prefieres, también hay aplicaciones para Android.</p></details>
   <details><summary>¿Mis vecinos necesitan correo electrónico?</summary><p>No. El administrador les envía su usuario y clave por WhatsApp y entran con un enlace.</p></details>
   <details><summary>¿Sirve para urbanizaciones y conjuntos de casas?</summary><p>Sí. Puedes configurar edificios, condominios, urbanizaciones o conjuntos de casas, y las unidades se muestran como apartamentos o casas.</p></details>
@@ -177,17 +193,27 @@ footer{background:var(--d);color:#94a3b8;padding:40px 0 28px;font-size:14px}foot
 <section class="contact" id="contacto" style="display:none"><div class="w"><h2>¿Quieres conocer CondoControl?</h2><p class="sub">Escríbenos y te mostramos cómo puede funcionar en tu edificio o urbanización.</p><a class="btn p wa" href="#"><svg class="ico"><use href="#m"/></svg>Escribir por WhatsApp</a></div></section>
 
 <footer><div class="w"><div><a class="logo" href="#"><i><svg class="ico"><use href="#b"/></svg></i>CondoControl</a><p style="margin:10px 0 0;max-width:300px">Administración clara para edificios, condominios y urbanizaciones.</p></div>
-  <nav><a href="#beneficios">Beneficios</a><a href="#nosotros">Nosotros</a><a href="#faq">Preguntas</a><a href="#acceso">Iniciar sesión</a></nav>
+  <nav><a href="#beneficios">Beneficios</a><a href="#precios">Precios</a><a href="#nosotros">Nosotros</a><a href="#faq">Preguntas</a><a href="#acceso">Iniciar sesión</a></nav>
   <div class="c">© <span id="y"></span> CondoControl. Todos los derechos reservados.</div></div></footer>
 
 <script>
 // ---- Edita aquí tus datos ----
 const CFG = {
-  whatsapp: '',   // tu número con código de país, solo dígitos. Ej.: '584121234567'. Si lo dejas vacío, la sección de contacto se oculta.
-  mensaje: 'Hola, quiero conocer CondoControl'
+  whatsapp: '51922090015',   // tu número con código de país, solo dígitos. Ej.: '584121234567'. Si está vacío, los botones de contacto se ocultan.
+  mensaje: 'Hola, quiero probar CondoControl 30 días gratis',
+  moneda: 'USD', precioMes: 40, unidades: 50,   // plan único: hasta 50 apartamentos o casas, 40 dólares al mes
+  dto6: 10, dto12: 20,     // descuento (%) del plan de 6 meses y del anual
+  prueba: 30               // días de prueba gratis
 };
 const num = CFG.whatsapp.replace(/\D/g, '');
-if (num) { document.getElementById('contacto').style.display = ''; document.querySelectorAll('a.wa').forEach(a => a.href = 'https://wa.me/' + num + '?text=' + encodeURIComponent(CFG.mensaje)); }
+const wa = num ? 'https://wa.me/' + num + '?text=' + encodeURIComponent(CFG.mensaje) : '';
+const per = [{ n: 'Mensual', m: 1, d: 0, t: 'por mes' }, { n: 'Semestral', m: 6, d: CFG.dto6, t: 'cada 6 meses', tag: 'Ahorra ' + CFG.dto6 + '%' }, { n: 'Anual', m: 12, d: CFG.dto12, t: 'por año', tag: 'Ahorra ' + CFG.dto12 + '%', top: true }];
+const inc = ['Hasta ' + CFG.unidades + ' apartamentos o casas', 'Todas las funciones incluidas', 'Apps para Android y versión web', 'Recibos con el logo de tu edificio', 'Asistente con IA', 'Vecinos y personal sin costo adicional'];
+document.getElementById('pl').innerHTML = per.map(p => { const tot = Math.round(CFG.precioMes * p.m * (1 - p.d / 100));
+  return `<div class="card pc rv${p.top ? ' top' : ''}">${p.tag ? `<span class="tg">${p.tag}</span>` : ''}<div class="nm">${p.n}</div><div class="pr">${CFG.moneda} ${tot}<small> ${p.t}</small></div><div class="eq">${p.m > 1 ? 'Equivale a ' + CFG.moneda + ' ' + (tot / p.m).toFixed(0) + ' al mes' : ''}</div><ul>${inc.map(x => `<li>${x}</li>`).join('')}</ul><a class="btn ${p.top ? 'p' : 's2'} wa" href="${wa || '#'}" ${wa ? 'target="_blank" rel="noopener"' : ''}>Probar ${CFG.prueba} días gratis</a></div>`; }).join('');
+document.getElementById('trial').textContent = 'Empieza con ' + CFG.prueba + ' días de prueba gratis, sin tarjeta.';
+document.getElementById('more').textContent = '¿Más de ' + CFG.unidades + ' apartamentos o casas? Escríbenos y preparamos una cotización a tu medida.';
+if (num) { document.getElementById('contacto').style.display = ''; document.querySelectorAll('a.wa').forEach(a => a.href = wa); } else document.querySelectorAll('.pc a.wa').forEach(a => a.style.display = 'none');
 document.getElementById('y').textContent = new Date().getFullYear();
 const hd = document.getElementById('hd'), sc = () => hd.classList.toggle('s', scrollY > 30); addEventListener('scroll', sc, { passive: true }); sc();
 if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } }), { threshold: .12 }); document.querySelectorAll('.rv').forEach(n => io.observe(n)); } else document.querySelectorAll('.rv').forEach(n => n.classList.add('on'));
